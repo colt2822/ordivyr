@@ -156,7 +156,7 @@ class Runner:
                     self.mem.remember(e["name"], ns, f"{self.mission[:60]}", text[:1500])
                 self._gambits(aid, "done")
             except Exception as ex:                                            # any single-agent failure is contained and recorded
-                st["failures"] += 1; st.update(status="failed", output=f"{type(ex).__name__}: {str(ex)[:300]}"); self._gambits(aid, "failed")
+                st["failures"] += 1; st.update(status="failed", output=f"{type(ex).__name__}: {str(ex)[:300]}"); self._note(aid, f"failed: {type(ex).__name__}: {str(ex)[:120]}"); self._gambits(aid, "failed")
             if self.jev:
                 try: self.jev.record(self.run_id, self.board["board_id"], aid, f"{a['name']}: {self.mission[:80]}", {"done": "done", "failed": "failed"}.get(st["status"], "queued"), {"tokens": st["tokens"]}, st["output"] if st["status"] == "failed" else None)
                 except Exception as ex: self._note(aid, f"jev record failed: {ex}")
