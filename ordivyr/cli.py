@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 import argparse, json, os, sys
+from pathlib import Path
 from . import __version__, CODENAME, core, hw as HW, llm as LLM, roles as R, hwtemplates as HT, teams as T, runner as RUN, memory as M, plugins as PL
 from .bridges import drex as DX
 
@@ -101,7 +102,7 @@ def main(argv=None):
     s = sub.add_parser("plan"); srv(s); s.add_argument("models", nargs="+")
     s = sub.add_parser("new"); srv(s); s.add_argument("template"); s.add_argument("-o", "--out")
     s = sub.add_parser("validate"); s.add_argument("board")
-    s = sub.add_parser("run"); srv(s); s.add_argument("board"); s.add_argument("--mission", required=True); s.add_argument("--memory"); s.add_argument("--jev-db"); s.add_argument("--jev-src"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("run"); srv(s); s.add_argument("board"); s.add_argument("--mission", required=True); s.add_argument("--memory"); s.add_argument("--jev-db"); s.add_argument("--jev-src"); s.add_argument("--json", action="store_true"); s.add_argument("--home", help="state home for persisted run transcripts"); s.add_argument("--log", help="write the run transcript to this path (default: <home>/runs/<run_id>.json, --log none to disable)")
     s = sub.add_parser("plugins"); s.add_argument("--plugins", action="append", default=[])
     s = sub.add_parser("drex"); s.add_argument("action", choices=["status", "route"]); s.add_argument("--state", default=""); s.add_argument("--option", action="append", default=[], help="key=description")
     s = sub.add_parser("plugin"); s.add_argument("action"); s.add_argument("args", nargs="*"); s.add_argument("--home"); s.add_argument("--origin", default="hermes"); s.add_argument("--base-url", default="http://127.0.0.1:5678")
@@ -135,9 +136,16 @@ def main(argv=None):
             if a.jev_db:
                 from .bridges.jev import JevBridge; jev = JevBridge(a.jev_db, src=a.jev_src)
             res = RUN.Runner(board, a.mission, llm=mgr, role_plan=plan, memory=M.SqliteMemory(a.memory) if a.memory else None, drex=DX.DrexBridge(), jev=jev).run()
-            if a.json: out(res)
+            log_path = None
+            if getattr(a, "log", None) != "none":
+                dest = Path(a.log) if getattr(a, "log", None) else _home(a) / "runs" / f"{res['run_id']}.json"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(json.dumps(res, indent=2))
+                log_path = str(dest)
+            if a.json: out({**res, "log_path": log_path})
             else:
                 print(f"run {res['run_id']}: {res['status']}")
+                if log_path: print(f"transcript: {log_path}")
                 for k, v in res["agents"].items(): print(f"  {k:14} {v['status']:8} {v['model']:30} {v['output'][:90]!r}")
             return 0 if res["status"] == "done" else 2
         elif a.cmd == "plugins":
