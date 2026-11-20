@@ -60,9 +60,10 @@ def run_pytest(workdir, hidden, timeout=90):
         shutil.copytree(workdir, g, symlinks=False, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"))
         for k, v in hidden.items(): (g / k).write_text(v)
         site = pytest_env(); a = ["bwrap", "--die-with-parent", "--unshare-all", "--new-session"]
-        for p in RO_SYS + [site]: a += ["--ro-bind", p, p]
+        for p in RO_SYS: a += ["--ro-bind", p, p]
+        a += ["--ro-bind", site, "/pytest-site"]                  # a FIXED mount point: binding at the host path breaks when that path lies under /tmp (the tmpfs below hides it), e.g. a venv in /tmp
         a += ["--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(g), "/g", "--chdir", "/g", "--clearenv",
-              "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "PYTHONPATH", site + ":/g", "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--setenv", "HOME", "/tmp", "--",
+              "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "PYTHONPATH", "/pytest-site:/g", "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--setenv", "HOME", "/tmp", "--",
               "/usr/bin/python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-x", "--no-header", "--rootdir", "/g", "/g"]
         try: p = subprocess.run(a, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired: return False, "grader timeout", "timeout"

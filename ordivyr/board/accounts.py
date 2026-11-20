@@ -391,7 +391,10 @@ class AccountsMixin:
         self._need(p, "admin")
         if p.project: raise Forbidden("project-scoped keys cannot configure SSO")
         if default_role not in ("member", "viewer"): raise Invalid("SSO can only provision member or viewer")
-        domains = [str(d).lower().strip() for d in (domains or []) if str(d).strip()]
+        if not isinstance(domains, list) or not all(isinstance(d, str) for d in domains): raise Invalid("domains must be a list of strings")
+        if not isinstance(jwks, dict) or not isinstance(jwks.get("keys"), list): raise Invalid("jwks must be an object with a keys list")
+        if not isinstance(issuer, str) or not isinstance(client_id, str): raise Invalid("issuer and client_id must be strings")
+        domains = [d.lower().strip() for d in domains if d.strip()]
         if not domains: raise Invalid("allowed email domains are required (an IdP must never be able to claim arbitrary addresses)")
         if alg not in ("RS256", "ES256", "EdDSA"): raise Invalid("alg must be RS256, ES256 or EdDSA")
         if not str(issuer).startswith("https://") or not client_id: raise Invalid("issuer must be https and client_id is required")

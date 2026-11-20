@@ -77,3 +77,8 @@ Question: `/v1/spending` showed jobs=1 after two real-model jobs (one recovered 
 - Recovered-attempt accounting is correct: the recovered job's meter row (prompt 2653 / completion 641 tokens, wall 11.0 s) equals the SUM of both attempts in the gateway ledger (1120+1533 / 351+290). The killed attempt's model calls are counted because usage is carried in the checkpoint.
 - Improvement: `stop_loop()` now runs a final reconcile, so graceful shutdown leaves nothing unmetered (regression test added). A hard kill still defers metering to the next start, by design (idempotent).
 - Not examined: paid-endpoint cost_usd across a recovery (local endpoint costs $0); a call in flight at the instant of the crash is metered only if the gateway ledger/checkpoint recorded it.
+
+## Preflight tests + latent 500s (2026-11-20)
+- `test_repo_bench_preflight` (6 tests) failed whenever pytest lived under /tmp (e.g. a venv there): the grader sandbox bound the pytest directory at its host path, then mounted a tmpfs on /tmp over it. Now bound at a fixed `/pytest-site` (arena/sandbox.py). Passes with system Python and a /tmp venv.
+- The type-confusion fuzz (`test_wrong_typed_fields...`) was intermittently red under load and exposed real 5xx bugs, now 4xx with regression tests: `PUT teams` (non-list members / non-string lead) and `PUT /v1/sso` (non-list domains, non-object jwks, non-string issuer/client_id). The fuzz is timing-sensitive (it passed 3 of 4 runs before the fix), so a green run does not prove absence of such bugs.
+- Full suite on cryptography 50.0.2 in a clean venv: 589 passed, 34 skipped, 0 failed.

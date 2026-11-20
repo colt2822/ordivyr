@@ -221,6 +221,8 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
         """A team = a lead agent + the agents it may delegate to. Defining it sets the lead's `permissions.delegate` allow-list to the members (explicit authority, audited)."""
         self._scope(p, project, "admin")
         if not ID.fullmatch(team_id or ""): raise Invalid("team id invalid")
+        if not isinstance(lead, str) or not (members is None or isinstance(members, list)) or not all(isinstance(m, str) for m in (members or [])):
+            raise Invalid("lead must be an agent id and members a list of agent ids")
         members = list(dict.fromkeys(members or []))
         for m in [lead, *members]: self.agent(p.org, project, m)
         if lead in members: raise Invalid("lead cannot be its own member")

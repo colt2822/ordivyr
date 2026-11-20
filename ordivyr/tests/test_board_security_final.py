@@ -45,3 +45,25 @@ def test_shutdown_meters_a_job_that_finished_since_the_last_tick(tmp_path, monke
         x.board.stop_loop(); n = x.board.db.c().execute("SELECT COUNT(*) FROM meter WHERE job_id=?", (jid,)).fetchone()[0]
         assert n == len(kinds())                              # exactly once: a second pass adds nothing
     finally: x.close()
+
+
+@pytest.mark.parametrize("lead,members", [("a", True), ("a", 10 ** 30), (10 ** 30, ["b"]), (["a"], ["b"]), ("a", [1]), ("a", [["b"]]), (None, ["b"])])
+def test_team_definition_with_wrong_types_is_a_client_error_not_a_500(tmp_path, monkeypatch, lead, members):
+    from ordivyr.board.service import Invalid
+    x = World(tmp_path, {}, monkeypatch)
+    try:
+        admin = x.org("acme"); x.agent(admin, "p1", "a"); x.agent(admin, "p1", "b")
+        with pytest.raises(Invalid): x.board.define_team(admin, "p1", "t", lead, members)
+        assert x.board.define_team(admin, "p1", "t", "a", ["b"])["members"] == ["b"]
+    finally: x.close()
+
+
+@pytest.mark.parametrize("kw", [dict(domains=5), dict(domains=True), dict(domains=[1]), dict(jwks=[1]), dict(jwks={"keys": 5}), dict(issuer=5), dict(client_id=["x"])])
+def test_sso_configuration_with_wrong_types_is_a_client_error(tmp_path, monkeypatch, kw):
+    from ordivyr.board.service import Invalid
+    x = World(tmp_path, {}, monkeypatch)
+    try:
+        admin = x.org("acme")
+        args = dict(issuer="https://idp.example", client_id="c", alg="RS256", jwks={"keys": [{"kty": "RSA"}]}, domains=["example.com"]) | kw
+        with pytest.raises(Invalid): x.board.set_sso(admin, **args)
+    finally: x.close()
