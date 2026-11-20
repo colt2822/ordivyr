@@ -49,7 +49,6 @@ Resolved (owner chose the built-in engine): `init` now configures the built-in `
 
 Open blockers:
 - Final security review of the finished tree and owner approval/license review outstanding.
-- Operations docs still need the master.key / --include-personal guidance beyond INSTALL.md.
 
 ## Real-model drill (owner-authorised local P40, 2026-11-20)
 `scripts/real_model_drill.py` on the installed wheel against llama-p40 (:18435, alias p40-local = Qwen3-Coder-30B-A3B): plain `init` + `up`; job 1 created result.txt = `PINEAPPLE` via the agent's file tools and completed on attempt 1; job 2 (writing lease.md) was SIGKILLed mid-run, restarted, re-leased and completed on attempt 2 with the file written (1551 bytes). One model, one run each; not a quality benchmark. `/v1/spending` reported jobs=1 after both jobs: metering of the re-run attempt not examined.
@@ -82,3 +81,6 @@ Question: `/v1/spending` showed jobs=1 after two real-model jobs (one recovered 
 - `test_repo_bench_preflight` (6 tests) failed whenever pytest lived under /tmp (e.g. a venv there): the grader sandbox bound the pytest directory at its host path, then mounted a tmpfs on /tmp over it. Now bound at a fixed `/pytest-site` (arena/sandbox.py). Passes with system Python and a /tmp venv.
 - The type-confusion fuzz (`test_wrong_typed_fields...`) was intermittently red under load and exposed real 5xx bugs, now 4xx with regression tests: `PUT teams` (non-list members / non-string lead) and `PUT /v1/sso` (non-list domains, non-object jwks, non-string issuer/client_id). The fuzz is timing-sensitive (it passed 3 of 4 runs before the fix), so a green run does not prove absence of such bugs.
 - Full suite on cryptography 50.0.2 in a clean venv: 589 passed, 34 skipped, 0 failed.
+
+## Operations guide (2026-11-20)
+`docs/board/OPERATIONS.md` rewritten: home layout and secrets, running/TLS/health/metrics, spend authorisation, backup/restore (incl. --include-personal and PostgreSQL), master.key (incl. rotation, which the old text wrongly said not to do), kill switch, retention, hosted-worker env, mail, upgrades, release drills, known limits. Statements checked against code; not exercised: PostgreSQL backup, SMTP, TLS flags, hosted workers. SECURITY.md still says 'alpha' / 'latest 0.x alpha' and should be reworded at release.
