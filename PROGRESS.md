@@ -70,3 +70,10 @@ Not covered / residual: no external pen test; TLS not terminated by Board (docum
 - The earlier full-suite runs used the system Python's cryptography 41.0.7 (vulnerable, now outdated). Re-run on 50.0.2: 568 passed, 34 skipped, 6 failed. All 6 are `test_repo_bench_preflight` (they shell out to `/usr/bin/python3`, which has no pytest in this environment): an environment artifact, not a library incompatibility. Auth, vault, backup and security tests all pass on 50.0.2.
 - Python 3.11 itself is NOT installed here: only a syntax check (`ast.parse(feature_version=(3,11))`, 0 failures) was done; the suite has not been run on a real 3.11 interpreter. Needs CI or a 3.11 box.
 - Not done: no license scan of transitive deps (cryptography is Apache-2.0/BSD, cffi/pycparser MIT/BSD: expected compatible, not machine-verified); no hash-pinned lockfile (a library should not pin; advise for deployments).
+
+## Metering check (2026-11-20)
+Question: `/v1/spending` showed jobs=1 after two real-model jobs (one recovered after kill -9).
+- Cause: timing, not a bug. Metering runs in the 1 s reconcile loop; the second job finished and the server was stopped before the next tick. On restart it was metered (jobs_completed=1, exactly once; second pass adds nothing).
+- Recovered-attempt accounting is correct: the recovered job's meter row (prompt 2653 / completion 641 tokens, wall 11.0 s) equals the SUM of both attempts in the gateway ledger (1120+1533 / 351+290). The killed attempt's model calls are counted because usage is carried in the checkpoint.
+- Improvement: `stop_loop()` now runs a final reconcile, so graceful shutdown leaves nothing unmetered (regression test added). A hard kill still defers metering to the next start, by design (idempotent).
+- Not examined: paid-endpoint cost_usd across a recovery (local endpoint costs $0); a call in flight at the instant of the crash is metered only if the gateway ledger/checkpoint recorded it.

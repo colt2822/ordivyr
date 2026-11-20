@@ -749,6 +749,8 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
 
     def stop_loop(self):
         if getattr(self, "_stop", None): self._stop.set(); self._loop.join(5)
+        try: self.reconcile()                  # final pass: a job that finished within the last tick is metered now, not left for the next start
+        except Exception as e: self.errors.append(f"final reconcile: {type(e).__name__}") if hasattr(self, "errors") else None
 
     def health(self):
         return {"ok": True, "allow_unsandboxed_pool": self.allow_unsandboxed_pool, "killed": self.killed, "queue": self.store.counts(), "audit_chain_ok": self.db.verify_audit()[0]}

@@ -32,3 +32,16 @@ def test_lease_api_still_serves_normal_requests_and_rejects_bad_tokens(w):
     body = b'{"m":"counts","a":[],"k":{}}'
     line = raw(w.coord.port, b"POST / HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer nope\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
     assert line.split()[1] == "401", line
+
+
+def test_shutdown_meters_a_job_that_finished_since_the_last_tick(tmp_path, monkeypatch):
+    x = World(tmp_path, {"hello": [("say", "hi")]}, monkeypatch)
+    try:
+        admin = x.org("acme"); x.agent(admin, "p1", "ag"); x.platform_worker()
+        jid = x.board.submit_job(admin, "p1", "go [[hello]]", agent_id="ag")["job_id"]; x.done(admin, "p1", jid)
+        kinds = lambda: {r[0] for r in x.board.db.c().execute("SELECT kind FROM meter WHERE job_id=?", (jid,)).fetchall()}
+        assert "jobs_completed" not in kinds()               # no background loop running: still unmetered
+        x.board.stop_loop(); assert "jobs_completed" in kinds()
+        x.board.stop_loop(); n = x.board.db.c().execute("SELECT COUNT(*) FROM meter WHERE job_id=?", (jid,)).fetchone()[0]
+        assert n == len(kinds())                              # exactly once: a second pass adds nothing
+    finally: x.close()
