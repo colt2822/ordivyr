@@ -67,3 +67,16 @@ def test_sso_configuration_with_wrong_types_is_a_client_error(tmp_path, monkeypa
         args = dict(issuer="https://idp.example", client_id="c", alg="RS256", jwks={"keys": [{"kty": "RSA"}]}, domains=["example.com"]) | kw
         with pytest.raises(Invalid): x.board.set_sso(admin, **args)
     finally: x.close()
+
+
+def test_no_backslash_inside_fstring_expressions_so_python_311_can_import_everything():
+    """Python 3.11 rejects `f"{x + '\\n'}"` (allowed from 3.12). The package declares >=3.11, so catch it on any interpreter."""
+    import ast, pathlib
+    root = pathlib.Path(__file__).resolve().parents[1]; bad = []
+    for path in root.rglob("*.py"):
+        src = path.read_text(); tree = ast.parse(src)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FormattedValue):
+                seg = ast.get_source_segment(src, node.value) or ""
+                if "\\" in seg: bad.append(f"{path.relative_to(root)}:{node.lineno}")
+    assert not bad, bad

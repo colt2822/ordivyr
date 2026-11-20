@@ -549,7 +549,8 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
         pl = self.plan_of(org); target = str((req or {}).get("agent") or "")
         if isinstance(d, list) and target not in d: raise PermissionError(f"permission_denied: agent {target!r} is not in this agent's delegation list")
         prompt = str((req or {}).get("prompt") or "")
-        idem = f"{row['job_id']}\x1e{(req or {}).get('key') or hashlib.sha256((target + '\x1f' + prompt).encode()).hexdigest()[:16]}"
+        fallback_key = hashlib.sha256((target + "\x1f" + prompt).encode()).hexdigest()[:16]          # computed outside the f-string: a backslash inside {} is a SyntaxError before Python 3.12
+        idem = f"{row['job_id']}\x1e{(req or {}).get('key') or fallback_key}"
         jid = "j-" + hashlib.sha256(f"{tenant_of(org, project)}\x1f{idem}".encode()).hexdigest()[:16]
         ex = self.db.c().execute("SELECT * FROM jobs WHERE job_id=? AND org=? AND project=?", (jid, org, project)).fetchone()
         if ex: v = self.job_view(ex); return {"job_id": v["job_id"], "engine": v["engine"], "status": v["status"]}      # a retried delegate (e.g. after a crash) returns the SAME child, before any limit is re-checked
