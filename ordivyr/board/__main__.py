@@ -29,10 +29,12 @@ def main(argv=None):
     init.add_argument("--home", required=True); init.add_argument("--model", required=True)
     init.add_argument("--base-url", required=True); init.add_argument("--slots", type=int, default=1)
     init.add_argument("--key-file"); init.add_argument("--protocol", choices=("openai", "anthropic"), default="openai")
+    init.add_argument("--engine", choices=("ordivyr", "lite"), default="ordivyr", help="ordivyr = built-in engine (default); lite = optional ordivyr-lite package")
+    init.add_argument("--authorize-daily-usd", type=float); init.add_argument("--authorize-total-usd", type=float, help="spend caps for a PAID remote model endpoint (both required; without them its jobs are refused)")
     doctor = sub.add_parser("doctor", help="check personal installation and configured capacity")
     doctor.add_argument("--home", required=True)
     doctor.add_argument("--lite-worker", action="store_true", help="also require the optional Lite dependency")
-    bk = sub.add_parser("backup"); bk.add_argument("--home"); bk.add_argument("--pg-dsn"); bk.add_argument("--out", required=True); bk.add_argument("--pg-bin")
+    bk = sub.add_parser("backup"); bk.add_argument("--home"); bk.add_argument("--pg-dsn"); bk.add_argument("--out", required=True); bk.add_argument("--include-personal", action="store_true", help="also save the personal-install credentials (owner/worker tokens, model config and API key); protect the backup like those secrets"); bk.add_argument("--pg-bin")
     rs = sub.add_parser("restore"); rs.add_argument("--from", dest="src", required=True); rs.add_argument("--home"); rs.add_argument("--pg-dsn"); rs.add_argument("--pg-bin")
     bv = sub.add_parser("backup-verify"); bv.add_argument("--from", dest="src", required=True)
     oc = sub.add_parser("org-create"); oc.add_argument("--home", required=True); oc.add_argument("--id", required=True); oc.add_argument("--plan", default="free"); oc.add_argument("--pg-dsn")
@@ -41,13 +43,18 @@ def main(argv=None):
         from . import bootstrap
         try:
             if a.cmd == "init":
-                state = bootstrap.initialize(a.home, a.model, a.base_url, a.slots, a.key_file, a.protocol)
-                print(json.dumps({k: state[k] for k in ("created", "org", "project", "model", "slots", "admin_token_file")}, indent=2))
+                auth = (a.authorize_daily_usd, a.authorize_total_usd) if a.authorize_daily_usd and a.authorize_total_usd else None
+                state = bootstrap.initialize(a.home, a.model, a.base_url, a.slots, a.key_file, a.protocol, a.engine, auth)
+                print(json.dumps({k: state[k] for k in ("created", "org", "project", "engine", "model", "slots", "admin_token_file")}, indent=2))
                 return 0
             report = bootstrap.status(a.home, require_lite=a.lite_worker)
             print(json.dumps(report, indent=2)); return 0 if report["ok"] else 2
         except (ValueError, OSError, KeyError) as exc:
             print(f"error: {exc}", file=sys.stderr); return 2
+    personal = None
+    if a.cmd == "up" and not a.lite_worker and not a.local_worker and (Path(a.home).expanduser() / "selfhost.json").is_file():
+        st = json.loads((Path(a.home).expanduser() / "selfhost.json").read_text())
+        if st.get("engine") == "ordivyr": personal = st                 # a personal install made by `init`: run its built-in worker with it
     if a.cmd == "up" and a.lite_worker:
         if a.local_worker:
             raise SystemExit("choose --lite-worker or --local-worker")
@@ -61,7 +68,7 @@ def main(argv=None):
     if a.cmd in ("backup", "restore", "backup-verify"):
         from . import backup as BK
         try:
-            if a.cmd == "backup": print(json.dumps(BK.backup(a.home, a.out, a.pg_dsn or os.environ.get("BOARD_PG_DSN"), a.pg_bin), indent=1))
+            if a.cmd == "backup": print(json.dumps(BK.backup(a.home, a.out, a.pg_dsn or os.environ.get("BOARD_PG_DSN"), a.pg_bin, a.include_personal), indent=1))
             elif a.cmd == "restore": print(json.dumps(BK.restore(a.src, a.home, a.pg_dsn or os.environ.get("BOARD_PG_DSN"), a.pg_bin), indent=1))
             else: print(json.dumps(BK.verify_backup(a.src), indent=1))
         except BK.BackupError as e: print(f"error: {e}", file=sys.stderr); return 2
@@ -80,6 +87,11 @@ def main(argv=None):
         threading.Thread(target=BW.run, args=(board.lease_url,
             (Path(a.home) / "lite-worker.token").read_text().strip(), "personal-local",
             str(Path(a.home) / "ws"), "lite", state["slots"], 6.0, stop), daemon=True).start()
+    if personal:
+        from . import worker as BW
+        os.environ["ORDIVYR_GATEWAY_HOME"] = str(Path(a.home).expanduser().resolve() / "gateway")      # relative to the home, so a restored install works at a new path
+        ws = Path(a.home).expanduser() / "ws"; ws.mkdir(exist_ok=True)
+        threading.Thread(target=BW.run, args=(board.lease_url, (Path(a.home).expanduser() / Path(personal["worker_token_file"]).name).read_text().strip(), "personal-local", str(ws), "ordivyr", personal["slots"], 6.0, stop), daemon=True).start()
     if a.local_worker:
         from . import runtime_adapter as RA, worker as BW
         if a.gateway_home: os.environ["ORDIVYR_GATEWAY_HOME"] = a.gateway_home

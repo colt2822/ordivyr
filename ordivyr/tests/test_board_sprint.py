@@ -11,7 +11,7 @@ from ordivyr.board import contract as C
 def test_doctor_optional_lite_dependency_and_required_worker(tmp_path, monkeypatch, capsys):
     import importlib.util
     from ordivyr.board.__main__ import main
-    initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')
+    initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', engine='lite')
     monkeypatch.setattr(importlib.util, 'find_spec', lambda name: None)
     assert main(['doctor', '--home', str(tmp_path)]) == 0
     report = json.loads(capsys.readouterr().out)
@@ -37,9 +37,9 @@ def test_doctor_optional_lite_dependency_and_required_worker(tmp_path, monkeypat
 
 
 def test_personal_bootstrap_reuses_identity_and_preserves_config(tmp_path):
-    state = initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')
+    state = initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', engine='lite')
     before = {p.name: p.read_bytes() for p in tmp_path.glob('*.token')}
-    again = initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')
+    again = initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', engine='lite')
     assert state['created'] and not again['created']
     assert before == {p.name: p.read_bytes() for p in tmp_path.glob('*.token')}
     assert (tmp_path / 'selfhost.json').stat().st_mode & 0o077 == 0
@@ -54,7 +54,7 @@ def test_personal_bootstrap_reuses_identity_and_preserves_config(tmp_path):
 
 
 def test_output_cursor_is_scoped_and_survives_reopen(tmp_path):
-    initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')
+    initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', engine='lite')
     board = Board(tmp_path)
     admin = board.principal((tmp_path / 'admin.token').read_text())
     result = board.submit_job(admin, 'main', 'Create a result', agent_id='coder')
@@ -127,3 +127,45 @@ def test_personal_adapter_requires_current_attempt_approval(tmp_path, monkeypatc
     ctx.task['attempt'] = 4
     with pytest.raises(D.NeedsApproval): board_handler(ctx)
     assert len(calls) == 1
+
+
+def test_default_init_uses_builtin_engine_and_needs_no_lite_package(tmp_path):
+    state = initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')
+    assert state['engine'] == 'ordivyr' and (tmp_path / 'worker.token').is_file() and not (tmp_path / 'lite-worker.token').exists()
+    board = Board(tmp_path)
+    admin = board.principal((tmp_path / 'admin.token').read_text())
+    (worker,) = board.workers(admin)
+    assert worker['caps']['engine'] == 'ordivyr' and worker['caps']['isolation'] == 'process' and worker['caps']['endpoints'] == ['local']
+    (agent,) = board.agents(admin, 'main')
+    assert agent['id'] == 'coder' and agent['engine'] == 'ordivyr' and agent['model_ref']['endpoint'] == 'local'
+    report = status(tmp_path)
+    assert report['ok'] and report['engine'] == 'ordivyr' and report['endpoint']['paid'] is False
+    assert initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1')['created'] is False
+    with pytest.raises(ValueError, match='already configured'):
+        initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', engine='lite')
+
+
+def test_remote_endpoint_is_refused_until_spend_is_authorized(tmp_path):
+    key = tmp_path / 'k'; key.write_text('sk-test-not-real')
+    initialize(tmp_path / 'a', 'model', 'https://api.example.com/v1', key_file=str(key))
+    report = status(tmp_path / 'a')
+    assert not report['ok'] and report['endpoint']['paid'] and not report['endpoint']['authorized']
+    initialize(tmp_path / 'b', 'model', 'https://api.example.com/v1', key_file=str(key), authorize=(1.0, 5.0))
+    assert status(tmp_path / 'b')['ok']
+    assert 'sk-test-not-real' not in (tmp_path / 'b' / 'selfhost.json').read_text()
+
+
+def test_personal_credentials_are_backed_up_only_on_request_and_restore_to_a_new_path(tmp_path):
+    from ordivyr.board import backup as BK
+    initialize(tmp_path / 'h', 'model', 'http://127.0.0.1:9000/v1')
+    BK.backup(tmp_path / 'h', tmp_path / 'plain')
+    assert not (tmp_path / 'plain' / 'personal').exists()                       # default backups stay credential-free
+    man = BK.backup(tmp_path / 'h', tmp_path / 'full', include_personal=True)
+    assert man['personal'] and 'personal/admin.token' in man['files'] and 'personal/worker.token' in man['files']
+    assert not any(n.endswith('master.key') for n in man['files'])
+    BK.restore(tmp_path / 'full', tmp_path / 'new')
+    assert (tmp_path / 'new' / 'admin.token').read_text() == (tmp_path / 'h' / 'admin.token').read_text()
+    assert (tmp_path / 'new' / 'gateway').is_dir() and status(tmp_path / 'new')['ok']
+    (tmp_path / 'full' / 'personal' / 'admin.token').write_text('tampered')
+    with pytest.raises(BK.BackupError):
+        BK.verify_backup(tmp_path / 'full')

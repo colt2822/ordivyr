@@ -45,7 +45,9 @@ Factory (Workstream B) not started: gated on verified Board RC.
 ## Release drill (installed wheel, stub model, 2026-11-20)
 `scripts/release_drill.py <venv/bin> <workdir>` runs against an installed wheel: org/project/agent/memory via API, job submitted, board+worker SIGKILLed mid-job, restart, job re-leased and completed (attempt 2, ~5 s), memory intact, `backup` + `backup-verify` + `restore` into a new home, restored job and memory present. All passed. Model is a loopback stub, NOT a real model.
 
-Open blockers found:
-- `ordivyr-board init` creates a `lite`-engine agent and `up --lite-worker` needs `ordivyr-lite`, which is not published. A `pip install ordivyr` user cannot run the personal quickstart end to end; the built-in `ordivyr` engine needs `--local-worker` plus gateway-home endpoint setup, which `init` does not do. Owner decision: ship Lite as an extra, or make `init` configure the built-in engine.
-- Backups exclude `master.key` by design; docs must say to store it separately.
-- Real-model execution still unverified (no authorised endpoint used).
+Resolved (owner chose the built-in engine): `init` now configures the built-in `ordivyr` engine (gateway endpoint, project worker, `worker.token`); plain `up` runs that worker; `--engine lite` keeps the optional path. Remote endpoints stay refused until `--authorize-daily-usd/--authorize-total-usd`. `backup --include-personal` (opt-in) saves tokens + model config so a restored install runs at a new path; drill proves init -> up -> kill -9 -> recover -> backup -> restore -> new job, from a plain wheel with no ordivyr-lite.
+
+Open blockers:
+- Real-model execution still unverified (no authorised endpoint used; all drills use a loopback stub).
+- Final security review of the finished tree and owner approval/license review outstanding.
+- Operations docs still need the master.key / --include-personal guidance beyond INSTALL.md.

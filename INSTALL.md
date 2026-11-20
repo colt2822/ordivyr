@@ -32,6 +32,10 @@ See `ordivyr/docs/PLUGINS.md`; a working example is in `ordivyr/examples/plugins
 ```
 ordivyr-board init --home ~/.ordivyr-board --model <model> --base-url http://127.0.0.1:8080/v1
 ordivyr-board doctor --home ~/.ordivyr-board
-ordivyr-board up --home ~/.ordivyr-board --local-worker
-ordivyr-board backup --home ~/.ordivyr-board --out board.bak && ordivyr-board backup-verify --from board.bak
+ordivyr-board up --home ~/.ordivyr-board          # also runs the built-in personal worker
+ordivyr-board backup --home ~/.ordivyr-board --out board.bak [--include-personal] && ordivyr-board backup-verify --from board.bak
 ```
+
+`init` uses the built-in engine by default (no extra package). A loopback model is free; a remote HTTPS model is a paid endpoint and is refused until you pass `--authorize-daily-usd` and `--authorize-total-usd` to `init`. `ordivyr-board init --engine lite` selects the optional `ordivyr-lite` worker instead.
+
+Backups never contain `master.key`; store it separately. `backup --include-personal` also saves the owner/worker tokens and model config (including the API key), which is what a restored personal install needs to run, so protect that backup like those secrets.
