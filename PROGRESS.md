@@ -41,3 +41,11 @@ Factory (Workstream B) not started: gated on verified Board RC.
 ## Factory (Workstream B) - NOT STARTED, blocked
 - ~/.config/factory is empty: no judge API keys (Opus 5.5 / Sol 6.1 / Argon 4) and no GitHub token; ~/.config/elyreon-factory gate dir absent. Real provider judging cannot be verified without owner-supplied credentials and a provider spend cap (STATE.md lists both as unverified).
 - N1 and N4 reachable over ssh (up 1d9h, ~18-21 GB free each) but no llama-server running; 30-task local-worker run, failure-injection and continuation work not started.
+
+## Release drill (installed wheel, stub model, 2026-11-20)
+`scripts/release_drill.py <venv/bin> <workdir>` runs against an installed wheel: org/project/agent/memory via API, job submitted, board+worker SIGKILLed mid-job, restart, job re-leased and completed (attempt 2, ~5 s), memory intact, `backup` + `backup-verify` + `restore` into a new home, restored job and memory present. All passed. Model is a loopback stub, NOT a real model.
+
+Open blockers found:
+- `ordivyr-board init` creates a `lite`-engine agent and `up --lite-worker` needs `ordivyr-lite`, which is not published. A `pip install ordivyr` user cannot run the personal quickstart end to end; the built-in `ordivyr` engine needs `--local-worker` plus gateway-home endpoint setup, which `init` does not do. Owner decision: ship Lite as an extra, or make `init` configure the built-in engine.
+- Backups exclude `master.key` by design; docs must say to store it separately.
+- Real-model execution still unverified (no authorised endpoint used).
