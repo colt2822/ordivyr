@@ -92,7 +92,7 @@ class Runner:
                     return text, tk, used
         if kind == "local":
             if not self.llm: raise RunError("no local LLM manager configured")
-            be = self.llm.backends[who]
+            be = (getattr(self.llm, "backends", None) or {}).get(who)          # a manager without a backend map (or an unknown backend) falls through to llm.chat
             if self.workdir and getattr(be, "kind", "") == "openai":                    # local OpenAI-compatible server + a working folder: the same guarded file-tool loop accounts get
                 from . import agentloop as AL
                 tl = e.get("tools") or []; box = AL.ToolBox(Path(self.workdir), write="file_write" in tl and (e.get("permissions") or "read-only") != "read-only", web=False, ask=False, terminals=self._port(aid))
@@ -210,7 +210,7 @@ class Runner:
                 self.mem.remember(e["name"], ns, f"{self.mission[:60]}", text[:1500])
             self._gambits(aid, "done")
         except Exception as ex:                                                # any single-agent failure is contained and recorded
-            st["failures"] += 1; st.update(status="failed", output=f"{type(ex).__name__}: {str(ex)[:300]}"); self._gambits(aid, "failed")
+            st["failures"] += 1; st.update(status="failed", output=f"{type(ex).__name__}: {str(ex)[:300]}"); self._note(aid, f"failed: {type(ex).__name__}: {str(ex)[:120]}"); self._gambits(aid, "failed")
         if self.jev:
             try: self.jev.record(self.run_id, self.board["board_id"], aid, f"{a['name']}: {self.mission[:80]}", {"done": "done", "failed": "failed"}.get(st["status"], "queued"), {"tokens": st["tokens"]}, st["output"] if st["status"] == "failed" else None)
             except Exception as ex: self._note(aid, f"jev record failed: {ex}")

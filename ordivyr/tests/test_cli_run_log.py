@@ -58,3 +58,11 @@ def test_run_transcript_custom_log_and_disable(tmp_path, board, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "transcript:" not in out and not (home3 / "runs").exists()
+
+
+def test_transcript_file_is_owner_only(tmp_path, board):
+    import stat
+    home = tmp_path / "state"
+    assert cli.main(["run", str(board), "--mission", "m", "--home", str(home)]) == 0
+    (f,) = (home / "runs").glob("run-*.json")
+    assert stat.S_IMODE(f.stat().st_mode) == 0o600

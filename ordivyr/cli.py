@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 import argparse, json, os, sys
+from pathlib import Path
 from . import __version__, CODENAME, core, hw as HW, llm as LLM, roles as R, hwtemplates as HT, teams as T, runner as RUN, memory as M, plugins as PL
 from .bridges import drex as DX
 
@@ -113,7 +114,7 @@ def main(argv=None):
     s = sub.add_parser("plan"); srv(s); s.add_argument("models", nargs="+")
     s = sub.add_parser("new"); srv(s); s.add_argument("template"); s.add_argument("-o", "--out")
     s = sub.add_parser("validate"); s.add_argument("board")
-    s = sub.add_parser("run"); srv(s); s.add_argument("--home"); s.add_argument("board"); s.add_argument("--mission", required=True); s.add_argument("--memory"); s.add_argument("--memory-backend", choices=["sqlite", "nova"], default="sqlite"); s.add_argument("--tenant", default="local"); s.add_argument("--project", default="default"); s.add_argument("--jev-db"); s.add_argument("--jev-src"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("run"); srv(s); s.add_argument("--home"); s.add_argument("board"); s.add_argument("--mission", required=True); s.add_argument("--memory"); s.add_argument("--memory-backend", choices=["sqlite", "nova"], default="sqlite"); s.add_argument("--tenant", default="local"); s.add_argument("--project", default="default"); s.add_argument("--jev-db"); s.add_argument("--jev-src"); s.add_argument("--json", action="store_true"); s.add_argument("--log", help="write the run transcript to this path (default: <home>/runs/<run_id>.json, --log none to disable)")
     s.add_argument("--workdir", help="folder the agents' file tools are confined to"); s.add_argument("--durable", help="durable task DB: each agent is a fenced, resumable task"); s.add_argument("--run-id"); s.add_argument("--max-steps", type=int); s.add_argument("--lease-ttl", type=float, default=10.0)
     s = sub.add_parser("durable"); s.add_argument("action", choices=["status", "audit", "reap", "worker", "supervise"]); s.add_argument("args", nargs=argparse.REMAINDER)
     s = sub.add_parser("up"); s.add_argument("--home"); s.add_argument("--workers", type=int, default=2); s.add_argument("--ttl", type=float, default=6.0)
@@ -164,9 +165,18 @@ def main(argv=None):
                 from . import durable as DU; store = DU.Store(a.durable)
             res = RUN.Runner(board, a.mission, llm=mgr, role_plan=plan, memory=(None if not a.memory else NOVA_BACKEND(a) if a.memory_backend == "nova" else M.SqliteMemory(a.memory)), drex=DX.DrexBridge(), jev=jev,
                              workdir=a.workdir, store=store, run_id=a.run_id, max_steps=a.max_steps, lease_ttl=a.lease_ttl).run()
-            if a.json: out(res)
+            log_path = None
+            if getattr(a, "log", None) != "none":
+                dest = Path(a.log) if getattr(a, "log", None) else _home(a) / "runs" / f"{res['run_id']}.json"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)          # transcripts hold prompts and model output: owner-only
+                with os.fdopen(fd, "w") as fh: fh.write(json.dumps(res, indent=2))
+                os.chmod(dest, 0o600)
+                log_path = str(dest)
+            if a.json: out({**res, "log_path": log_path})
             else:
                 print(f"run {res['run_id']}: {res['status']}")
+                if log_path: print(f"transcript: {log_path}")
                 for k, v in res["agents"].items(): print(f"  {k:14} {v['status']:8} {v['model']:30} {v['output'][:90]!r}")
             return 0 if res["status"] == "done" else 2
         elif a.cmd == "durable":
