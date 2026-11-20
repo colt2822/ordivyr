@@ -38,4 +38,4 @@ ordivyr-board backup --home ~/.ordivyr-board --out board.bak [--include-personal
 
 `init` uses the built-in engine by default (no extra package). A loopback model is free; a remote HTTPS model is a paid endpoint and is refused until you pass `--authorize-daily-usd` and `--authorize-total-usd` to `init`. `ordivyr-board init --engine lite` selects the optional `ordivyr-lite` worker instead.
 
-Backups never contain `master.key`; store it separately. `backup --include-personal` also saves the owner/worker tokens and model config (including the API key), which is what a restored personal install needs to run, so protect that backup like those secrets.
+Backups never contain `master.key`; store it separately (see `docs/board/OPERATIONS.md`). `backup --include-personal` also saves the owner/worker tokens and model config (including the API key), which is what a restored personal install needs to run, so protect that backup like those secrets.
