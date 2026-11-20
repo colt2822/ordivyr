@@ -28,11 +28,10 @@ See `ordivyr/docs/PLUGINS.md`; a working example is in `ordivyr/examples/plugins
 ## Verify, uninstall
 `python -m pytest` (from a source checkout) runs the suite offline. `pip uninstall ordivyr` removes it; plugin state lives under the `--home` directory you chose.
 
-## Board and Canvas
+## Board
 ```
 ordivyr-board init --home ~/.ordivyr-board --model <model> --base-url http://127.0.0.1:8080/v1
 ordivyr-board doctor --home ~/.ordivyr-board
 ordivyr-board up --home ~/.ordivyr-board --local-worker
-ordivyr-canvas            # prints a one-time login link for http://127.0.0.1:8840
 ordivyr-board backup --home ~/.ordivyr-board --out board.bak && ordivyr-board backup-verify --from board.bak
 ```

@@ -12,7 +12,6 @@ Branch: claude/changes (from main 141173d, public v0.4.0a0). Nothing published.
 ## Scope analysis (import closure, ast walk from entry points)
 - `ordivyr` package closure (board __main__, cli, selfhost.canvas) needs NO cloud_room and NO hosting.r2.
   Only commercial reachables: ordivyr.board.billing, ordivyr.board.payments.
-- Drawing UI entry `ordivyr-canvas` is cloud_room.server:canvas_main; its closure pulls cloud_room.commercial.{accounts,billing,reconcile} and cloud_room.hosted.* (Stripe/R2). Needs either a standalone-only server split or a ported canvas entry inside `ordivyr`.
 
 ## Plan
 1. Strip: BillingMixin, /v1/billing* + admin refund/reconcile routes, payments.py/FakeProvider, billing mail templates, hosting/r2.py entitlement, cloud_room.commercial/hosted, EULA/Stripe docs/logs.
@@ -30,16 +29,18 @@ Factory (Workstream B) not started: gated on verified Board RC.
 
 ## Verified
 - Source baseline (untouched worktree): ordivyr/tests 621 passed/34 skipped/1 failed (boundary); tests/ 547 passed/6 failed (desktop/pkg, commercial, not shipped).
-- New tree: board suite 186 passed/11 skipped; canvas server 3 tests; durable/runner/perf subset 120 passed; boundary 2 passed. Full-suite result recorded in final report.
+- New tree: board suite 186 passed/11 skipped; durable/runner/perf subset 120 passed; boundary 2 passed. Full-suite result recorded in final report.
 - Secret/PII scan of shipped files: no keys, no home paths; test usernames sanitised.
 - PyPI: `pip index versions ordivyr` finds nothing -> name appears unclaimed (ownership/reservation = owner action).
 
 ## Not done / open
 - Real-model Board execution not run this sprint (no authorised model endpoint touched).
-- Canvas run flow (canvas_run via selfhost) not exercised against a model; UI loads/saves drawings (browser-verified), Floor-only UI features (hunt, gambits tabs) are not in the standalone.
 - Schema keeps legacy subscriptions/invoices/refunds tables (migration checksums); unused. Decide drop-or-keep before 1.0.
 - Further write-amplification candidates: per-task heartbeat commits, claim+begin fusion.
 
 ## Factory (Workstream B) - NOT STARTED, blocked
 - ~/.config/factory is empty: no judge API keys (Opus 5.5 / Sol 6.1 / Argon 4) and no GitHub token; ~/.config/elyreon-factory gate dir absent. Real provider judging cannot be verified without owner-supplied credentials and a provider spend cap (STATE.md lists both as unverified).
 - N1 and N4 reachable over ssh (up 1d9h, ~18-21 GB free each) but no llama-server running; 30-task local-worker run, failure-injection and continuation work not started.
+
+## Canvas removed
+The standalone Canvas (`ordivyr-canvas`, `ordivyr/canvas/`, `selfhost/canvas.py`, `selfhost/runs.py`) was removed from the OSS release as unwanted scope. Board, packaging (Apache-2.0, Python>=3.11, cryptography) and perf work are unchanged.

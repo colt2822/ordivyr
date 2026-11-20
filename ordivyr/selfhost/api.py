@@ -33,8 +33,6 @@ class SelfHost:
         self.gw = Gateway(self.home / "gateway"); self.agents = AgentStore(self.home / "gateway"); self.hist = History(self.home / "gateway"); self.store = D.Store(self.home / "tasks.db")
         AG.DEFAULT_GATEWAY_HOME = str(self.home / "gateway"); self.worker_stop = threading.Event(); self.worker = None; self.workers = int(os.environ.get("ORDIVYR_SELFHOST_WORKERS", "2"))
         self.board_runs = {}; self._lock = threading.Lock(); self.errors = []; self.links = {}            # engine instance id -> gateway endpoint id (credentials move backend-side only)
-        from .runs import Runs
-        self.canvas_runs = Runs(self)
 
     def _ensure_worker(self):
         """The shipped server consumes its own `gw_agent` tasks: one bounded worker pool (default 2 slots) on this store. Lazy: nothing runs until a board is submitted."""
@@ -78,37 +76,6 @@ class SelfHost:
     def downloads(self): return {"downloads": [self.hub.job(j) for j in self.hub.jobs]}
     def instances(self): return {"engines": self.engines.engines(), "instances": self.engines.list(), "vram": self.engines.vram(), "events": [{"ts": t, "instance": i, "event": e, "detail": d} for t, i, e, d in self.engines.events[-50:]]}
     def endpoints(self): return {"endpoints": self.gw.endpoints(), 'model_prices': self.gw.prices}
-    def canvas_resources(self):
-        from .placement import resources
-        instances = list(self.engines.inst.values())
-        hw = self.engines.detect() if any(i.get('gpu') is not None for i in instances) else None
-        gpus = hw.to_dict()['gpus'] if hw else []
-        allowed = {g.uuid for g in self.engines.usable_gpus(hw)} if hw else None
-        return resources(self.gw.endpoints(), instances, gpus, allowed)
-
-    def canvas_plan(self, drawing, mission, mode='hybrid', budget_usd=1):
-        from .canvas import compile_canvas
-        from .. import agentloop as AL
-        agents = self.agents.list()
-        plan = compile_canvas(drawing, agents, self.gw.endpoints(), mission, mode, budget_usd,
-                              resource_map=self.canvas_resources(), prices=self.gw.prices)
-        by_id = {a['id']: a for a in agents}
-        steps = {s['id']: s for s in plan['board']['steps']}
-        for placement in plan['placement']:
-            step = steps[placement['id']]
-            a = by_id[step['agent']]
-            configured = {**a, **step.get('agent_overrides', {})}
-            permissions = configured.get('permissions') or {}
-            tool_box = AL.ToolBox(self.home, write=bool(permissions.get('write')), web=bool(permissions.get('web')), ask=False)
-            selected_tools = AG._specs(tool_box, set(configured['tools']) if configured.get('tools') is not None else None) or None
-            try:
-                placement['initial_reservation_usd'] = None if step['needs'] else self.gw._estimate(
-                    self.gw.describe(a['endpoint']), a['model'],
-                    [{'role': 'system', 'content': a['system']}, {'role': 'user', 'content': step['prompt']}],
-                    AL.output_limit(a['model'], a.get('max_output_tokens')), tools=selected_tools)
-            except GatewayError as exc:
-                raise BoardError(str(exc)) from exc
-        return plan
     def usage(self, since_s=None, by="endpoint"): return {"by": by, "rows": self.gw.usage(int(since_s) if since_s else None, by), "limits": [{"endpoint": e["id"], "paid": e["paid"], "authorized": e["authorized"], "caps": e["caps"], "spent_today_usd": e["spent_today_usd"], "spent_total_usd": e["spent_total_usd"]} for e in self.gw.endpoints()]}
     def agents_list(self): return {"agents": self.agents.list()}
     def runs(self, agent=None, board=None): return {"runs": self.hist.runs(agent, board)}
