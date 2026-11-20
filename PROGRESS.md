@@ -48,6 +48,8 @@ Factory (Workstream B) not started: gated on verified Board RC.
 Resolved (owner chose the built-in engine): `init` now configures the built-in `ordivyr` engine (gateway endpoint, project worker, `worker.token`); plain `up` runs that worker; `--engine lite` keeps the optional path. Remote endpoints stay refused until `--authorize-daily-usd/--authorize-total-usd`. `backup --include-personal` (opt-in) saves tokens + model config so a restored install runs at a new path; drill proves init -> up -> kill -9 -> recover -> backup -> restore -> new job, from a plain wheel with no ordivyr-lite.
 
 Open blockers:
-- Real-model execution still unverified (no authorised endpoint used; all drills use a loopback stub).
 - Final security review of the finished tree and owner approval/license review outstanding.
 - Operations docs still need the master.key / --include-personal guidance beyond INSTALL.md.
+
+## Real-model drill (owner-authorised local P40, 2026-11-20)
+`scripts/real_model_drill.py` on the installed wheel against llama-p40 (:18435, alias p40-local = Qwen3-Coder-30B-A3B): plain `init` + `up`; job 1 created result.txt = `PINEAPPLE` via the agent's file tools and completed on attempt 1; job 2 (writing lease.md) was SIGKILLed mid-run, restarted, re-leased and completed on attempt 2 with the file written (1551 bytes). One model, one run each; not a quality benchmark. `/v1/spending` reported jobs=1 after both jobs: metering of the re-run attempt not examined.
