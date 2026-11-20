@@ -52,7 +52,7 @@ class BoardRunner:
                 deps = [state[n] for n in s.get("needs", [])]
                 if any(d in ("failed", "blocked", "held", "cancelled") for d in deps): state[sid] = "blocked"; on_event and on_event(sid, "blocked"); continue
                 if any(d != "completed" for d in deps): continue
-                if budget and not board.get('scoped_budget') and self._spend(board, ag) - base_spend >= budget: state[sid] = "blocked"; out[sid] = {"error": "board budget reached"}; on_event and on_event(sid, "budget"); continue
+                if budget and self._spend(board, ag) - base_spend >= budget: state[sid] = "blocked"; out[sid] = {"error": "board budget reached"}; on_event and on_event(sid, "budget"); continue
                 prompt = _REF.sub(lambda m: str(out[m.group(1)]["text"]), s["prompt"]); a = dict(ag[s["agent"]])
                 if s.get('agent_overrides'): a.update(s['agent_overrides'])
                 limits = s.get('limits') or {}
@@ -62,8 +62,6 @@ class BoardRunner:
                         a[field] = min(existing, limits[limit]) if existing else limits[limit]
                 payload = {"agent": a, "prompt": prompt, "board": board["id"], "step": sid, "validators": s.get("validators", []), **({"endpoint": s["endpoint"]} if s.get("endpoint") else {}), **({"model": s["model"]} if s.get("model") else {}), **({"shared_dir": shared_dir} if shared_dir else {})}
                 if board.get("hold_uncertain"): payload["hold_uncertain"] = True
-                if board.get('scoped_budget'):
-                    payload.update(spend_scope='canvas:' + run_id, spend_limit_usd=budget)
                 if s.get('endpoint_binding'): payload['endpoint_binding'] = s['endpoint_binding']
                 tasks[sid] = self.store.submit("gw_agent", payload, f"{run_id}:{sid}", max_attempts=s.get("max_attempts", 2), tenant=task_tenant(s, self.tenant)); state[sid] = "submitted"; on_event and on_event(sid, "submitted")
             for sid, tid in tasks.items():
