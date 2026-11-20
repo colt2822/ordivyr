@@ -1,10 +1,10 @@
 # Installing ORDIVYR
 
-Requirements: Python >= 3.10, Linux (tested). No runtime dependencies. Optional: `bubblewrap` (needed to run stdio plugins), Ollama / LM Studio for local models.
+Requirements: Python >= 3.11, Linux (tested). One runtime dependency: `cryptography`. Optional: `bubblewrap` (needed to run stdio plugins), Ollama / LM Studio for local models.
 
 ```
 python3 -m venv .venv && . .venv/bin/activate
-pip install ordivyr-0.4.0a0.tar.gz        # verify first:  sha256sum -c SHA256SUMS
+pip install ordivyr-0.5.0rc1.tar.gz        # verify first:  sha256sum -c SHA256SUMS
 ordivyr doctor                            # checks Python, bwrap, GPU, backends
 ordivyr hw                                # detected hardware
 ordivyr templates                         # which teams this machine can run
@@ -27,3 +27,12 @@ See `ordivyr/docs/PLUGINS.md`; a working example is in `ordivyr/examples/plugins
 
 ## Verify, uninstall
 `python -m pytest` (from a source checkout) runs the suite offline. `pip uninstall ordivyr` removes it; plugin state lives under the `--home` directory you chose.
+
+## Board and Canvas
+```
+ordivyr-board init --home ~/.ordivyr-board --model <model> --base-url http://127.0.0.1:8080/v1
+ordivyr-board doctor --home ~/.ordivyr-board
+ordivyr-board up --home ~/.ordivyr-board --local-worker
+ordivyr-canvas            # prints a one-time login link for http://127.0.0.1:8840
+ordivyr-board backup --home ~/.ordivyr-board --out board.bak && ordivyr-board backup-verify --from board.bak
+```

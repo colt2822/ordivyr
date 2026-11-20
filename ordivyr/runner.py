@@ -114,7 +114,7 @@ class Runner:
     def _step_hook(self, name, args, out):
         ctx = getattr(self._tl, "ctx", None)
         if ctx is None: return
-        st, tid, fence = ctx; st.record_output(tid, fence, name, args, out); st.checkpoint(tid, fence, "tool", {"tool": name})
+        st, tid, fence = ctx; st.apply(tid, fence, [{"op": "output", "tool": name, "args": args, "output": out}, {"op": "checkpoint", "phase": "tool", "data": {"tool": name}}])      # one fenced transaction = one fsync, not two
         ctx_lost = getattr(self._tl, "lost", None)
         if ctx_lost is not None and ctx_lost.is_set(): raise D.StaleLease(f"task {tid}: lease lost")
 

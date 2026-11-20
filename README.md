@@ -1,6 +1,6 @@
 # ORDIVYR
 
-**Genesis Protocol** - open multi-agent orchestration core (Apache-2.0, Python >= 3.10, standard library only).
+**ORDIVYR Board** - open-source multi-agent orchestration: durable queue, drawing canvas, BYO-key spending budgets, local-GPU management (Apache-2.0, Python >= 3.11).
 
 * **Boards** of agents with **License trees** (what each agent may do, with department policy inheritance) and **Gambits** (deterministic IF -> THEN rules).
 * **BYOK** providers (Anthropic, OpenAI-compatible, Gemini, Ollama, LM Studio, ...) with a bounded tool loop; paid runs are denied unless explicitly allowed *and* approved.
