@@ -224,7 +224,7 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
     def _au(p, m, body, q): return b.audit_export(p, _n(int, (q.get("after") or [0])[0], 0), _n(int, (q.get("limit") or [1000])[0], 1000))
 
     class H(BaseHTTPRequestHandler):
-        server_version = "ORDIVYR-Board"; sys_version = ""; protocol_version = "HTTP/1.1"
+        server_version = "ORDIVYR-Board"; sys_version = ""; protocol_version = "HTTP/1.1"; timeout = 60          # a stalled client cannot pin a thread forever
         def log_message(self, *a): pass
         def _send(self, code, obj, ctype="application/json", extra=None):
             raw = obj if isinstance(obj, bytes) else json.dumps(obj, default=str).encode()
@@ -238,8 +238,10 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
             for k, v in (extra or {}).items(): self.send_header(k, v)
             self.end_headers(); self.wfile.write(raw)
         def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 262_144: raise Invalid("body too large")
+            cl = (self.headers.get("Content-Length") or "0").strip()
+            if not cl.isdigit(): self.close_connection = True; raise Invalid("bad Content-Length")           # int() on junk was a 500; a negative length read until EOF
+            n = int(cl)
+            if n > 262_144: self.close_connection = True; raise Invalid("body too large")
             raw = self.rfile.read(n) if n else b""
             if not raw: return {}
             try: j = json.loads(raw)

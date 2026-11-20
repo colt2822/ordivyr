@@ -53,3 +53,13 @@ Open blockers:
 
 ## Real-model drill (owner-authorised local P40, 2026-11-20)
 `scripts/real_model_drill.py` on the installed wheel against llama-p40 (:18435, alias p40-local = Qwen3-Coder-30B-A3B): plain `init` + `up`; job 1 created result.txt = `PINEAPPLE` via the agent's file tools and completed on attempt 1; job 2 (writing lease.md) was SIGKILLed mid-run, restarted, re-leased and completed on attempt 2 with the file written (1551 bytes). One model, one run each; not a quality benchmark. `/v1/spending` reported jobs=1 after both jobs: metering of the re-run attempt not examined.
+
+## Security review of the final tree (2026-11-20)
+Method: file-mode and secret-at-rest inspection of a real install, grep for dangerous primitives (no shell=True/eval/pickle/yaml.load in board/selfhost), auth/principal review, and live adversarial probes against the installed wheel (`scripts/security_probe.py`): missing/forged/SQL-ish tokens, ID traversal, cross-tenant read/cancel, role escalation, malformed/huge bodies, header flood, static traversal, brute force (429 throttle). Plus the existing 20+ adversarial/isolation tests.
+Findings, fixed in this commit:
+- API: non-numeric Content-Length -> HTTP 500; negative length read until EOF (thread hang). Now 400; connection closed.
+- Lease API (durable_net, authenticated by header but body read FIRST): unauthenticated caller could make the server buffer an arbitrary Content-Length. Now capped at 16 MiB (413), junk/negative -> 400, rejected before reading.
+- API handler had no socket timeout (stalled client pinned a thread): 60 s.
+- `restore` into a new home left the directory 0755: now 0700.
+Verified OK: model API key only in gateway/gateway-secrets.json (0600), absent from board.db/queue.db and logs; tokens/master.key/selfhost.json 0600, home 0700; bearer-only API (no cookies/CORS); tenant isolation held; default backups credential-free.
+Not covered / residual: no external pen test; TLS not terminated by Board (documented: put a proxy in front for non-loopback); board.db and sidecars are 0644 (protected by the 0700 home, not by their own mode); gateway/*.json 0664 (same); sandbox escape testing limited to the existing suite (bwrap/seccomp); dependency CVE audit not run.

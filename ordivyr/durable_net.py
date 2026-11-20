@@ -7,6 +7,7 @@ remote worker believes about its own lease.
 from __future__ import annotations
 import hashlib, hmac, http.client, json, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+MAX_RPC_BODY = 16 * 1024 * 1024
 from . import durable as D
 
 METHODS = ("submit", "claim", "claim_many", "heartbeat", "heartbeat_many", "begin", "checkpoint", "apply", "record_output", "add_evidence", "evidence", "complete", "fail", "release", "hold", "cancelled",
@@ -31,8 +32,11 @@ class Coordinator:
                 finally: outer.conns.discard(self.connection)
             def do_POST(self):
                 try:
-                    raw = self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"          # always drain the body first: an unread body corrupts a keep-alive connection
+                    cl = (self.headers.get("Content-Length") or "0").strip()
+                    if not cl.isdigit() or int(cl) > MAX_RPC_BODY:                    # unauthenticated callers must not make us buffer an attacker-chosen amount (or read a negative length: until EOF)
+                        self.close_connection = True; return self._send(413 if cl.isdigit() else 400, {"error": "body", "msg": "bad or oversized Content-Length"})
                     pr = outer.auth(self.headers.get("Authorization", ""))
+                    raw = self.rfile.read(int(cl)) or b"{}"                            # always drain the body: an unread body corrupts a keep-alive connection
                     if pr is None: return self._send(401, {"error": "auth", "msg": "bad token"})
                     outer.rpcs += 1
                     body = json.loads(raw); m = body.get("m"); a = list(body.get("a", [])); k = dict(body.get("k", {}))

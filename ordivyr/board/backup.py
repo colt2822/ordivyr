@@ -91,7 +91,8 @@ def restore(bdir, home=None, dsn=None, pg_bin=None):
     b = Path(bdir); man = verify_backup(b); from .db import DB
     if man["backend"] == "sqlite":
         if dsn: raise BackupError("this is a SQLite backup; restore it to a home directory")
-        home = Path(home); home.mkdir(parents=True, exist_ok=True)
+        home = Path(home); fresh = not home.exists(); home.mkdir(parents=True, exist_ok=True)
+        if fresh: os.chmod(home, 0o700)
         if (home / "board.db").exists() or (home / "queue.db").exists(): raise BackupError("target home already has Board databases: restore into an empty directory")
         for n in man["files"]:
             dest = home / (n[len("personal/"):] if n.startswith("personal/") else n); dest.parent.mkdir(parents=True, exist_ok=True)
