@@ -84,3 +84,6 @@ Question: `/v1/spending` showed jobs=1 after two real-model jobs (one recovered 
 
 ## Operations guide (2026-11-20)
 `docs/board/OPERATIONS.md` rewritten: home layout and secrets, running/TLS/health/metrics, spend authorisation, backup/restore (incl. --include-personal and PostgreSQL), master.key (incl. rotation, which the old text wrongly said not to do), kill switch, retention, hosted-worker env, mail, upgrades, release drills, known limits. Statements checked against code; not exercised: PostgreSQL backup, SMTP, TLS flags, hosted workers. SECURITY.md still says 'alpha' / 'latest 0.x alpha' and should be reworded at release.
+
+## Final acceptance pass (2026-11-20)
+Python 3.11.16 now run for real: it exposed an import-time SyntaxError (backslash in an f-string, fixed in 6de6f9d with a guard test); full suite 590 passed on 3.11, 589 on 3.12. Stub and real-model drills pass on the installed 3.11 wheel. Owner handoff: RELEASE_HANDOFF.md. Release is NOT declared final; owner approval pending.

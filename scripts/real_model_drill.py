@@ -2,7 +2,8 @@
 import json, os, signal, subprocess, sys, time, urllib.request, urllib.error, shutil
 from pathlib import Path
 BIN = Path(sys.argv[1]); W = Path(sys.argv[2]); shutil.rmtree(W, ignore_errors=True); W.mkdir(parents=True)
-BASE, MODEL, KEY = sys.argv[3], sys.argv[4], sys.argv[5]      # usage: real_model_drill.py <venv/bin> <workdir> <base-url> <model> <key-file>; H = str(W / "home"); API, LEASE = 18881, 18882
+# usage: real_model_drill.py <venv/bin> <workdir> <base-url> <model> <key-file>
+BASE, MODEL, KEY = sys.argv[3], sys.argv[4], sys.argv[5]; H = str(W / "home"); API, LEASE = 18881, 18882
 r = subprocess.run([BIN / "ordivyr-board", "init", "--home", H, "--model", MODEL, "--base-url", BASE, "--key-file", KEY], capture_output=True, text=True); print("init rc", r.returncode, r.stderr[-200:])
 def up():
     p = subprocess.Popen([BIN / "ordivyr-board", "up", "--home", H, "--port", str(API), "--lease-port", str(LEASE)], stdout=open(W / "up.out", "a"), stderr=open(W / "up.err", "a"))
