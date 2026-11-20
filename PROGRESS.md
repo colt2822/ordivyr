@@ -87,3 +87,6 @@ Question: `/v1/spending` showed jobs=1 after two real-model jobs (one recovered 
 
 ## Final acceptance pass (2026-11-20)
 Python 3.11.16 now run for real: it exposed an import-time SyntaxError (backslash in an f-string, fixed in 6de6f9d with a guard test); full suite 590 passed on 3.11, 589 on 3.12. Stub and real-model drills pass on the installed 3.11 wheel. Owner handoff: RELEASE_HANDOFF.md. Release is NOT declared final; owner approval pending.
+
+## Correction (2026-11-20)
+Earlier suite results were produced on a working tree that included uncommitted cli.py/runner.py edits; committed HEAD alone failed 6 tests. Fixed in e46db8c; 591 passed on Python 3.11 from a clean worktree.
