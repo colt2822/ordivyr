@@ -63,3 +63,10 @@ Findings, fixed in this commit:
 - `restore` into a new home left the directory 0755: now 0700.
 Verified OK: model API key only in gateway/gateway-secrets.json (0600), absent from board.db/queue.db and logs; tokens/master.key/selfhost.json 0600, home 0700; bearer-only API (no cookies/CORS); tenant isolation held; default backups credential-free.
 Not covered / residual: no external pen test; TLS not terminated by Board (documented: put a proxy in front for non-loopback); board.db and sidecars are 0644 (protected by the 0700 home, not by their own mode); gateway/*.json 0664 (same); sandbox escape testing limited to the existing suite (bwrap/seccomp); dependency CVE audit not run.
+
+## Dependency audit (2026-11-20)
+- Runtime dependency set (resolved in a clean venv): cryptography 50.0.2, cffi 2.1.1, pycparser 3.12. `pip-audit`: no known vulnerabilities. Optional/dev (`psycopg[binary]>=3`, `pytest>=8`): none.
+- FINDING fixed: the floor `cryptography>=41` allowed versions with known advisories (41.0.0 alone: 6, the last fixed in 49.0.0/50.x; PyPI lists open advisories on 48.0.1 and 49.0.0). Floor is now `>=50.0.2`, the first release with none. cryptography supports Python >= 3.9, so Python 3.11 support is unaffected.
+- The earlier full-suite runs used the system Python's cryptography 41.0.7 (vulnerable, now outdated). Re-run on 50.0.2: 568 passed, 34 skipped, 6 failed. All 6 are `test_repo_bench_preflight` (they shell out to `/usr/bin/python3`, which has no pytest in this environment): an environment artifact, not a library incompatibility. Auth, vault, backup and security tests all pass on 50.0.2.
+- Python 3.11 itself is NOT installed here: only a syntax check (`ast.parse(feature_version=(3,11))`, 0 failures) was done; the suite has not been run on a real 3.11 interpreter. Needs CI or a 3.11 box.
+- Not done: no license scan of transitive deps (cryptography is Apache-2.0/BSD, cffi/pycparser MIT/BSD: expected compatible, not machine-verified); no hash-pinned lockfile (a library should not pin; advise for deployments).

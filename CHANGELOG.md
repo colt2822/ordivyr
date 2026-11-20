@@ -5,7 +5,7 @@
 * New `ordivyr-board` entry point.
 * BYO-key spending controls kept: tenant gateway budget, job budgets, atomic in-flight reservations. Subscriptions, invoices, refunds, payment webhooks and commercial entitlement are NOT part of the open-source Board; the admission-gate hook (`Board._gates`) lets an external layer add policy.
 * Performance: tool step records (output + checkpoint) commit in one fenced transaction; durable lifecycle 14.0 -> 11.0 commits (fsyncs) per 3-step task, +19% tasks/s in `python -m ordivyr.bench_durable`; synchronous=FULL unchanged.
-* Requires Python >= 3.11 and `cryptography` (secrets vault, auth). Optional: `psycopg` for PostgreSQL, `ordivyr-lite` worker.
+* Requires Python >= 3.11 and `cryptography` >= 50.0.2 (secrets vault, auth). Optional: `psycopg` for PostgreSQL, `ordivyr-lite` worker.
 
 ## 0.4.0a0 - Genesis Protocol / Plugin Ecosystem
 * Security: stdio plugins fail closed when no working bubblewrap is available (override: ORDIVYR_ALLOW_UNCONFINED=1).

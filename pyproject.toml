@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 keywords = ["agents", "orchestration", "multi-agent", "llm", "mcp", "self-hosted"]
-dependencies = ["cryptography>=41"]
+dependencies = ["cryptography>=50.0.2"]
 classifiers = ["Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Operating System :: POSIX :: Linux", "Intended Audience :: Developers"]
 
 [project.urls]
