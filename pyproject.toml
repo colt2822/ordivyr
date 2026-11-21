@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ordivyr"
-version = "0.5.0rc1"
+version = "0.5.0"
 description = "Open-source multi-agent Board: durable queue, BYO-key spending budgets, local-LLM/GPU management, plugins (MCP, A2A, n8n, LangGraph, skills)"
 readme = "README.md"
 authors = [{ name = "ELYREON" }]

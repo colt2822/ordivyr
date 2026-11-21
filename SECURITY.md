@@ -1,6 +1,6 @@
 # Security Policy
 
-ORDIVYR is pre-1.0 software (0.5.0 release candidate) that can launch plugins and call models you configure. Please read the threat model before trusting it with anything valuable.
+ORDIVYR is pre-1.0 software (0.5.0, beta) that can launch plugins and call models you configure. Please read the threat model before trusting it with anything valuable.
 
 ## Reporting a vulnerability
 Do not open a public issue for security problems. Report privately to the maintainers (ELYREON) through the private vulnerability-reporting
@@ -8,7 +8,7 @@ channel of the repository that distributes this package (GitHub "Report a vulner
 We aim to acknowledge within 7 days. Fixes land in the next release; there is no backport policy yet.
 
 ## Supported versions
-Only the latest 0.x release.
+Only the latest 0.x release; there is no backport policy.
 
 ## Threat model (what is enforced)
 * Installing a plugin never executes it. Archives are extracted with path/symlink/size guards; content is hash-pinned and re-checked before every call (tamper = refusal).

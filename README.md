@@ -12,7 +12,7 @@
 * **Bridges**: DREX (bounded-decision model, off until you configure it) and JEV Fleet Command (task/approval register).
 
 ```
-pip install .            # or run from a checkout: ./bin/ordivyr
+pip install .            # or the wheel from the GitHub Release; or run from a checkout: ./bin/ordivyr
 ordivyr doctor
 ordivyr hw
 ordivyr templates        # which teams can this machine run?

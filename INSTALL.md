@@ -4,7 +4,9 @@ Requirements: Python >= 3.11, Linux (tested). One runtime dependency: `cryptogra
 
 ```
 python3 -m venv .venv && . .venv/bin/activate
-pip install ordivyr-0.5.0rc1.tar.gz        # verify first:  sha256sum -c SHA256SUMS
+# download the wheel + SHA256SUMS from the GitHub Release, then:
+sha256sum -c SHA256SUMS --ignore-missing
+pip install ./ordivyr-0.5.0-py3-none-any.whl
 ordivyr doctor                            # checks Python, bwrap, GPU, backends
 ordivyr hw                                # detected hardware
 ordivyr templates                         # which teams this machine can run
