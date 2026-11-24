@@ -99,3 +99,23 @@ def test_workspace_git_worktree_mode_never_promotes_dot_git(tmp_path):
 
 def test_handoff_requested_only_from_agents_with_dependents():
     r = RUN.Runner(_board(), "m"); assert r._has_dependents("a") and not r._has_dependents("b")
+
+
+def test_runner_passes_agent_scope_to_toolbox(tmp_path, monkeypatch):
+    from ordivyr import core
+    seen = []
+    def fake_run(proto, base, key, model, system, prompt, box, **kw): seen.append(box.scope); return "ok", 1, "m", 1, "done"
+    monkeypatch.setattr(AL, "run", fake_run)
+    b = core.new_board("T"); ag = core.new_agent(0, 0, "R", id="r", model="acct.acct"); ag["scope"] = "reviewer"; b["agents"].append(ag)
+    r = RUN.Runner(b, "m", accounts={"acct": {"protocol": "openai", "base": "http://127.0.0.1:1/v1", "key": "", "model": "m"}}, workdir=str(tmp_path))
+    r._execute("r"); assert seen == ["reviewer"]
+
+
+def test_replay_never_touches_real_memory():
+    assert type(RP.ReplayRunner(_board(), "m", {"agents": {}}).mem).__name__ == "NullMemory"
+
+
+def test_webhook_flush_and_slow_endpoint_does_not_block():
+    from ordivyr import webhooks_out as WO
+    gate = threading.Event(); em = WO.Emitter("https://example.test/h", "k", post=lambda u, b, h, t: (gate.wait(5), 200)[1])
+    t0 = time.time(); em("completed", {}); assert time.time() - t0 < 0.5 and not em.flush(0.05); gate.set(); assert em.flush(5) and em.delivered == 1

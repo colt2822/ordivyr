@@ -179,9 +179,10 @@ def main(argv=None):
             hook = None
             if getattr(a, "webhook_url", None):
                 from . import webhooks_out as WO
-                hook = WO.Emitter(a.webhook_url, os.environ.get("ORDIVYR_WEBHOOK_SECRET", ""), background=False)          # inline delivery: nothing is lost when the process exits
+                hook = WO.Emitter(a.webhook_url, os.environ.get("ORDIVYR_WEBHOOK_SECRET", ""))          # background delivery (never stalls the scheduler); flushed below before exit
             res = RUN.Runner(board, a.mission, llm=mgr, on_event=hook, role_plan=plan, memory=(None if not a.memory else NOVA_BACKEND(a) if a.memory_backend == "nova" else M.SqliteMemory(a.memory)), drex=DX.DrexBridge(), jev=jev,
                              workdir=a.workdir, store=store, run_id=a.run_id, max_steps=a.max_steps, lease_ttl=a.lease_ttl).run()
+            if hook: hook.flush(60)
             log_path = None
             if getattr(a, "log", None) != "none":
                 dest = Path(a.log) if getattr(a, "log", None) else _home(a) / "runs" / f"{res['run_id']}.json"

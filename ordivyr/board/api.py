@@ -244,14 +244,15 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
             with streams_lock:
                 if streams.get(p.kid, 0) >= MAX_STREAMS: return self._send(429, {"error": {"code": "rate_limited", "message": f"at most {MAX_STREAMS} live streams per key"}})
                 streams[p.kid] = streams.get(p.kid, 0) + 1
-            self._code = 200; self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Cache-Control", "no-store"); self.send_header("X-Accel-Buffering", "no")
-            self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Trace-Id", getattr(self, "_trace", "-")); self.send_header("Connection", "close"); self.end_headers(); self.close_connection = True
-            dead = []
-            def emit(event, data):
-                try: self.wfile.write(f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n".encode()); self.wfile.flush()
-                except OSError: dead.append(1)
-            try: b.job_stream(p, project, jid, emit, alive=lambda: not dead, after=int((q.get("after") or ["0"])[0]) if (q.get("after") or ["0"])[0].isdigit() else 0)
-            except BoardError as e: emit("error", {"code": e.code, "message": str(e)})
+            try:
+                self._code = 200; self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Cache-Control", "no-store"); self.send_header("X-Accel-Buffering", "no")
+                self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Trace-Id", getattr(self, "_trace", "-")); self.send_header("Connection", "close"); self.end_headers(); self.close_connection = True
+                dead = []
+                def emit(event, data):
+                    try: self.wfile.write(f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n".encode()); self.wfile.flush()
+                    except OSError: dead.append(1)
+                try: b.job_stream(p, project, jid, emit, alive=lambda: not dead, after=int((q.get("after") or ["0"])[0]) if (q.get("after") or ["0"])[0].isdigit() else 0)
+                except BoardError as e: emit("error", {"code": e.code, "message": str(e)})
             finally:
                 with streams_lock: streams[p.kid] = max(0, streams.get(p.kid, 1) - 1)
         def _body(self):

@@ -30,11 +30,19 @@ class Emitter:
         if u.scheme not in ("http", "https") or not u.hostname: raise ValueError("webhook url must be http(s)")
         if u.scheme == "http" and u.hostname not in ("127.0.0.1", "localhost", "::1"): raise ValueError("plain http webhooks are loopback-only; use https")
         if not secret: raise ValueError("a webhook secret is required")
-        self.url, self.secret, self.events, self.post, self.retries, self.background, self.sleep = url, secret, set(events), post, retries, background, sleep; self.delivered = 0; self.failed = 0
+        self.url, self.secret, self.events, self.post, self.retries, self.background, self.sleep = url, secret, set(events), post, retries, background, sleep; self.delivered = 0; self.failed = 0; self._threads = []
     def __call__(self, event, payload):
         if event not in self.events: return False
         body = json.dumps({"event": event, "ts": time.time(), **payload}, default=str, sort_keys=True).encode()
-        (threading.Thread(target=self._deliver, args=(body,), daemon=True).start() if self.background else self._deliver(body)); return True
+        if self.background:
+            t = threading.Thread(target=self._deliver, args=(body,), daemon=True); self._threads = [x for x in self._threads if x.is_alive()] + [t]; t.start()
+        else: self._deliver(body)
+        return True
+    def flush(self, timeout=60.0):
+        """Wait (bounded) for in-flight deliveries; call before the process exits."""
+        end = time.monotonic() + timeout
+        for t in list(self._threads): t.join(max(0.0, end - time.monotonic()))
+        return not any(t.is_alive() for t in self._threads)
     def _deliver(self, body):
         for i in range(self.retries):
             try:
