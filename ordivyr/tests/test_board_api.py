@@ -72,3 +72,14 @@ def test_hooks_over_http_and_no_secret_in_listings(w):
 
 def test_public_bind_is_refused_without_the_flag(w):
     with pytest.raises(SystemExit): A.serve(w.board, host="0.0.0.0", port=0)
+
+
+def test_sse_stream_delivers_steps_and_end_and_hides_other_orgs(w):
+    pt, ka, kb = setup(w)
+    s, j, _ = call(w, "POST", "/v1/projects/p1/jobs", ka, {"prompt": "go [[hello]]", "agent_id": "ag"}); jid = j["job_id"]
+    req = urllib.request.Request(w.api + f"/v1/projects/p1/jobs/{jid}/stream", headers={"Authorization": "Bearer " + ka})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        assert r.headers["Content-Type"] == "text/event-stream"; body = r.read().decode()
+    assert "event: status" in body and "event: end" in body and '"completed"' in body
+    s, r, _ = call(w, "GET", f"/v1/projects/p1/jobs/{jid}/stream", kb); assert s == 404          # other org: JSON 404, no stream
+    s, r, _ = call(w, "GET", f"/v1/projects/p1/jobs/{jid}/stream"); assert s == 401
