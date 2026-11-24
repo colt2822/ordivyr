@@ -19,6 +19,6 @@ def scorecard(rows):
     for t in rows:
         b = boards[t.get("board_id") or t.get("board") or "unknown"]; b["runs"] += 1; b["done"] += t.get("status") == "done"; b["seconds"] += float(t.get("seconds") or 0)
         for a in t["agents"].values(): b["agents"] += 1; b["failed_agents"] += a.get("status") in ("failed", "blocked"); b["tokens"] += int(a.get("tokens") or 0)
-        for x in t.get("actions") or []: b["gambit_actions"][str((x or {}).get("kind") or (x or {}).get("action") or "action")] += 1
+        for x in t.get("actions") or []: b["gambit_actions"][str((x or {}).get("action") or (x or {}).get("kind") or "action")] += 1
     return {k: {"runs": v["runs"], "completion_rate": round(v["done"] / v["runs"], 3), "agent_failure_rate": round(v["failed_agents"] / max(1, v["agents"]), 3),
                 "tokens_per_run": round(v["tokens"] / v["runs"]), "seconds_per_run": round(v["seconds"] / v["runs"], 3), "gambit_actions": dict(v["gambit_actions"])} for k, v in boards.items()}

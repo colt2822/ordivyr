@@ -15,9 +15,9 @@ from .durable_net import RemoteError, RemoteStore
 class ValidationFailed(Exception): pass
 
 def sha(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
-SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache"}
+SKIP_DIRS = {".git"}          # integrity-critical (resume check + pre-promotion hash): only VCS metadata is excluded, exactly as before
 def manifest(d):
-    """sha256 of every file under d, pruning dependency/VCS directories without descending into them."""
+    """sha256 of every file under d (VCS metadata excluded)."""
     d = Path(d); out = {}
     for root, dirs, files in os.walk(d):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)

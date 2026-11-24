@@ -9,9 +9,9 @@ def test_spin_cycle_detects_alternation_not_progress():
     assert AL._spin_cycle([a, b, ("t", "z", 9)] * 3)
 
 
-def test_manifest_prunes_dependency_dirs(tmp_path):
+def test_manifest_hashes_everything_but_vcs_metadata(tmp_path):
     (tmp_path / "a.py").write_text("1"); (tmp_path / "node_modules").mkdir(); (tmp_path / "node_modules" / "x.js").write_text("2"); (tmp_path / ".git").mkdir(); (tmp_path / ".git" / "h").write_text("3"); (tmp_path / "pkg").mkdir(); (tmp_path / "pkg" / "b.py").write_text("4")
-    assert sorted(DW.manifest(tmp_path)) == ["a.py", "pkg/b.py"]
+    assert sorted(DW.manifest(tmp_path)) == ["a.py", "node_modules/x.js", "pkg/b.py"]
 
 
 def _board():
@@ -33,7 +33,7 @@ def test_handoff_block_and_derived_and_caps():
     h = HO.extract('done\n```handoff\n{"summary":"S","changed_files":["a.py"],"junk":1,"open_risks":"x"}\n```')
     assert h == {"summary": "S", "changed_files": ["a.py"], "artifacts": [], "open_risks": []}
     d = HO.extract("Edited src/app/main.py\nRisk: flaky net\n" + "x" * 5000)
-    assert d["changed_files"] == ["src/app/main.py"] and d["open_risks"] == ["flaky net"] and len(d["summary"]) <= 900
+    assert d["changed_files"] == ["src/app/main.py"] and d["open_risks"] == ["flaky net"] and len(d["summary"]) <= 2500
 
 
 def test_provider_retries_transient_then_succeeds_and_fallback(monkeypatch):
@@ -86,3 +86,16 @@ def test_scorecard_aggregates(tmp_path):
     r1 = RUN.Runner(_board(), "m").run(); r1["board_id"] = "bx"; r2 = json.loads(json.dumps(r1)); r2["status"] = "failed"; r2["agents"]["a"]["status"] = "failed"
     (tmp_path / "1.json").write_text(json.dumps(r1)); (tmp_path / "2.json").write_text(json.dumps(r2)); (tmp_path / "junk.json").write_text("{")
     c = SC.scorecard(SC.collect(tmp_path))["bx"]; assert c["runs"] == 2 and c["completion_rate"] == 0.5 and c["agent_failure_rate"] == 0.25
+
+
+def test_workspace_git_worktree_mode_never_promotes_dot_git(tmp_path):
+    import subprocess
+    from ordivyr import workspace as W
+    src = tmp_path / "repo"; src.mkdir(); (src / "a.txt").write_text("a")
+    for c in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i"]): subprocess.run(["git", "-C", str(src)] + c, check=True, capture_output=True)
+    w = W.open_workspace(src, "n", tmp_path); assert w.mode == "worktree"; (w.dir / "b.txt").write_text("b")
+    assert w.promote() == {"added": ["b.txt"], "modified": [], "deleted": []} and (src / "b.txt").exists() and (src / ".git").is_dir(); w.close()
+
+
+def test_handoff_requested_only_from_agents_with_dependents():
+    r = RUN.Runner(_board(), "m"); assert r._has_dependents("a") and not r._has_dependents("b")

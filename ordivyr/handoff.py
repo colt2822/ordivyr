@@ -2,7 +2,8 @@
 An upstream agent may end its output with a fenced ```handoff JSON block; otherwise the fields are derived (first paragraphs, file-like paths, RISK/TODO lines)."""
 import json, re
 
-CAPS = {"summary": 900, "changed_files": 20, "artifacts": 10, "open_risks": 8, "item": 160}
+ASK = "\nEnd with a fenced ```handoff JSON block: {\"summary\": str, \"changed_files\": [paths], \"artifacts\": [str], \"open_risks\": [str]} for the agents that build on your work."
+CAPS = {"summary": 2500, "changed_files": 20, "artifacts": 10, "open_risks": 8, "item": 160}
 _BLOCK = re.compile(r"```handoff\s*(\{.*?\})\s*```", re.S)
 _PATH = re.compile(r"(?<![\w/])((?:[\w.-]+/)+[\w.-]+\.[A-Za-z0-9]{1,6})(?![\w/])")
 _RISK = re.compile(r"^\s*(?:[-*]\s*)?(?:risk|todo|open question|caveat|blocker)s?\s*[:\-]\s*(.+)$", re.I | re.M)

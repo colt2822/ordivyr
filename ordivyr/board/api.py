@@ -31,6 +31,7 @@ def _n(conv, x, default):
 
 
 def make_handler(board: Board, limits=None, tls=False, access_log=None):
+    streams = {}; streams_lock = threading.Lock(); MAX_STREAMS = 4
     lim = Limiter(); L = {"login": (20, 60), "auth_fail": (30, 60), "hook": (120, 60), "api": (600, 60), **(limits or {})}
     R = []
     def route(method, pattern):
@@ -240,6 +241,9 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
         def _sse(self, p, project, jid, q):
             """text/event-stream of one job's lifecycle, steps and spend-relevant status. Headers go out only after the job is authorised (so 403/404 stay JSON)."""
             b._scope(p, project, "read"); b._row(p.org, project, jid)
+            with streams_lock:
+                if streams.get(p.kid, 0) >= MAX_STREAMS: return self._send(429, {"error": {"code": "rate_limited", "message": f"at most {MAX_STREAMS} live streams per key"}})
+                streams[p.kid] = streams.get(p.kid, 0) + 1
             self._code = 200; self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Cache-Control", "no-store"); self.send_header("X-Accel-Buffering", "no")
             self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Trace-Id", getattr(self, "_trace", "-")); self.send_header("Connection", "close"); self.end_headers(); self.close_connection = True
             dead = []
@@ -248,6 +252,8 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
                 except OSError: dead.append(1)
             try: b.job_stream(p, project, jid, emit, alive=lambda: not dead, after=int((q.get("after") or ["0"])[0]) if (q.get("after") or ["0"])[0].isdigit() else 0)
             except BoardError as e: emit("error", {"code": e.code, "message": str(e)})
+            finally:
+                with streams_lock: streams[p.kid] = max(0, streams.get(p.kid, 1) - 1)
         def _body(self):
             cl = (self.headers.get("Content-Length") or "0").strip()
             if not cl.isdigit(): self.close_connection = True; raise Invalid("bad Content-Length")           # int() on junk was a 500; a negative length read until EOF

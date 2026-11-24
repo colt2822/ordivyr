@@ -18,7 +18,7 @@ def snapshot(d):
         dirs[:] = [x for x in dirs if x not in SKIP]
         for f in files:
             p = Path(root) / f
-            if p.is_file() and not p.is_symlink(): out[str(p.relative_to(d))] = hashlib.sha256(p.read_bytes()).hexdigest()
+            if f != ".git" and p.is_file() and not p.is_symlink(): out[str(p.relative_to(d))] = hashlib.sha256(p.read_bytes()).hexdigest()
     return out
 
 

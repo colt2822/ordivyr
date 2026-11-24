@@ -43,6 +43,10 @@ class Runner:
     def _port(self, aid):
         try: return self.terminals(aid) if self.terminals else None
         except Exception: return None
+    def _box(self, e, *a, **kw):
+        from . import agentloop as AL
+        box = AL.ToolBox(*a, **kw); box.scope = e.get("scope") or None; return box          # opt-in: only an explicit agent `scope` (researcher|reviewer|coder|readonly) restricts tools
+    def _has_dependents(self, aid): return any(aid in [m for m in G.managers_of(self.board, x["id"])] for x in self.board["agents"])
     def _agent(self, aid): return next(a for a in self.board["agents"] if a["id"] == aid)
 
     def resolve(self, model):
@@ -65,7 +69,7 @@ class Runner:
         e = self.eff(aid); up = [x for x in G.managers_of(self.board, aid)]
         ctx = "\n\n".join(HO.render(self._agent(u)['name'], HO.extract(self.state[u]['output'])) for u in up if self.state[u]["status"] == "done" and self.state[u]["output"])
         mem = M.context_for(self.mem, e, e["name"], self.mission, self.board.get("board_id"))
-        return core._agent_prompt(e, self.board, self.mission), "\n\n".join(x for x in (mem, ctx, "Do your part of the mission now. Be concise and concrete.") if x)
+        return core._agent_prompt(e, self.board, self.mission), "\n\n".join(x for x in (mem, ctx, "Do your part of the mission now. Be concise and concrete." + (HO.ASK if self._has_dependents(aid) else "")) if x)
 
     # ------------------------------------------------------------ one agent
     def _execute(self, aid):
@@ -88,7 +92,7 @@ class Runner:
                     be = self.llm.backends[who]; proto, base, key = "openai", be.base + ("/v1" if be.kind == "ollama" else ""), ""
                 else: acc = self.accounts[who]; proto, base, key = acc["protocol"], acc["base"], acc.get("key", "")
                 if proto in ("openai", "anthropic"):
-                    sk = self.plugins.skills_prompt(pids); tl = e.get("tools") or []; box = AL.ToolBox(Path(self.workdir or tempfile.mkdtemp(prefix="ordivyr-run-")), write="file_write" in tl and (e.get("permissions") or "read-only") != "read-only", web="http_api" in tl, ask=False, mcp=tm, terminals=self._port(aid))
+                    sk = self.plugins.skills_prompt(pids); tl = e.get("tools") or []; box = self._box(e, Path(self.workdir or tempfile.mkdtemp(prefix="ordivyr-run-")), write="file_write" in tl and (e.get("permissions") or "read-only") != "read-only", web="http_api" in tl, ask=False, mcp=tm, terminals=self._port(aid))
                     text, tk, used, _, _ = AL.run(proto, base, key, model, system + ("\n\n" + sk if sk else ""), prompt, box, http=self.http, token_budget=budget)
                     return text, tk, used
         if kind == "local":
@@ -96,7 +100,7 @@ class Runner:
             be = (getattr(self.llm, "backends", None) or {}).get(who)          # a manager without a backend map (or an unknown backend) falls through to llm.chat
             if self.workdir and getattr(be, "kind", "") == "openai":                    # local OpenAI-compatible server + a working folder: the same guarded file-tool loop accounts get
                 from . import agentloop as AL
-                tl = e.get("tools") or []; box = AL.ToolBox(Path(self.workdir), write="file_write" in tl and (e.get("permissions") or "read-only") != "read-only", web=False, ask=False, terminals=self._port(aid))
+                tl = e.get("tools") or []; box = self._box(e, Path(self.workdir), write="file_write" in tl and (e.get("permissions") or "read-only") != "read-only", web=False, ask=False, terminals=self._port(aid))
                 text, tk, used, _, _ = AL.run("openai", be.base, getattr(be, "key", ""), model, system, prompt, box, http=self.http, token_budget=budget, max_steps=self.max_steps or AL.MAX_STEPS, on_step=self._step_hook, free_endpoint=True)
                 return text, tk, used
             text, tk, used = self.llm.chat(who, model, system, [{"role": "user", "text": prompt}], max_tokens=maxtok)
@@ -104,7 +108,7 @@ class Runner:
         acc = self.accounts[who]; tools = [t for t in (e.get("tools") or [])]
         if self.workdir and acc.get("protocol") in ("openai", "anthropic"):          # a working folder always gets the guarded loop (reads at least); writes/web stay gated by file_write/http_api below
             from . import agentloop as AL
-            box = AL.ToolBox(Path(self.workdir), write="file_write" in tools and (e.get("permissions") or "read-only") != "read-only", web="http_api" in tools, ask=False, terminals=self._port(aid))
+            box = self._box(e, Path(self.workdir), write="file_write" in tools and (e.get("permissions") or "read-only") != "read-only", web="http_api" in tools, ask=False, terminals=self._port(aid))
             text, tk, used, _, _ = AL.run(acc["protocol"], acc["base"], acc.get("key", ""), model, system, prompt, box, http=self.http, token_budget=budget, max_steps=self.max_steps or AL.MAX_STEPS, on_step=self._step_hook)
             return text, tk, used
         text, tk, used = PV.chat(acc["protocol"], acc["base"], acc.get("key", ""), model, system, [{"role": "user", "text": prompt}], http=self.http, max_tokens=maxtok)

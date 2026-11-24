@@ -468,7 +468,7 @@ def run(protocol, base, key, model, system, prompt, box: ToolBox, http=None, tim
             elif c["id"] in outs: results.append((c, outs[c["id"]]))
             else: results.append((c, "ERROR: not executed - the tool-call limit for this run was reached"))
         if tn.truncated: st["truncated_turns"] += 1
-        stuck = False
+        stuck = False; stuck_why = f"the same tool call failed {FAIL_STOP} times"
         for i, (c, out) in enumerate(results):
             if c["id"] not in outs: continue
             if isinstance(out, str) and out.startswith("ERROR"):
@@ -483,9 +483,10 @@ def run(protocol, base, key, model, system, prompt, box: ToolBox, http=None, tim
             pk = (c["name"], str(a_.get("path") or ""))
             if pk[1] and isinstance(out, str) and out.startswith("ERROR"):
                 path_fails[pk] = path_fails.get(pk, 0) + 1
-                if path_fails[pk] >= PATH_FAIL_STOP: stuck = True
+                if path_fails[pk] >= PATH_FAIL_STOP: stuck = True; stuck_why = f"{c['name']} on {pk[1]} failed {PATH_FAIL_STOP} times with varying arguments"
+                elif path_fails[pk] == PATH_FAIL_NUDGE: results[[r[0]["id"] for r in results].index(c["id"])] = (c, out + f"\n[{c['name']} on {pk[1]} has failed {path_fails[pk]} times with different arguments - re-read the file and change your approach]")
         spin = _spin_cycle(spin_hist)
-        if spin and spin_nudged: stuck = True
+        if spin and spin_nudged: stuck = True; stuck_why = "the model alternated between the same tool calls with unchanged results"
         elif spin:
             spin_nudged = True; st["spin_nudges"] = st.get("spin_nudges", 0) + 1; c0, o0 = results[-1]
             results[-1] = (c0, str(o0) + "\n[you are alternating between the same calls with the same results - stop and try a different approach]")
@@ -501,7 +502,7 @@ def run(protocol, base, key, model, system, prompt, box: ToolBox, http=None, tim
         if prune and st["context_tokens"] >= _compact_threshold():          # context pressure: one batch rewrite (a cache miss paid once), not a rewrite every turn
             cut = prune_stale(msgs, protocol); st["pruned_chars"] += cut
             if cut: st["compactions"] += 1; seen.clear(); _set_checkpoint(msgs, protocol, _checkpoint_text(steps, trail, errors))
-        if stuck: return (text or "") + f"\n\n[stopped: the same tool call failed {FAIL_STOP} times]", tokens, used, steps, "repeat_failure"
+        if stuck: return (text or "") + f"\n\n[stopped: {stuck_why}]", tokens, used, steps, "repeat_failure"
         if box.question: return "QUESTION: " + box.question, tokens, used, steps, "question"
         # bounded correction: a turn whose every call was refused counts toward MAX_BAD_TURNS; the identical malformed call twice is a loop
         if not runnable and calls:
