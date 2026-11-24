@@ -125,6 +125,9 @@ class ToolError(Exception): pass
 
 
 # --------------------------------------------------------------------------- built-in tools
+from . import scopes as SC
+
+
 class ToolBox:
     def __init__(self, root: Path, write=False, web=False, ask=True, mcp=None, terminals=None):
         self.terminals = terminals; self.root = Path(os.path.realpath(root)); self.write = write; self.web = web; self.ask = ask; self.mcp = mcp or {}; self.question = None; self._spill = None; self._nspill = 0
@@ -184,6 +187,8 @@ class ToolBox:
 
     def call(self, name, args):
         """Run one tool. Results over MAX_RESULT keep head and tail; the whole output is saved task-locally as spill:N (read_file can page it)."""
+        sc = getattr(self, "scope", None)
+        if sc and not SC.allowed(sc, name): return f"ERROR: tool '{name}' is outside the '{sc}' scope"          # harness-enforced least privilege
         out = self._call(name, args)
         return out if name == "read_file" else FT.retain(self, out, MAX_RESULT)
 

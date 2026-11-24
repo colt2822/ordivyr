@@ -14,6 +14,7 @@ from __future__ import annotations
 import tempfile, threading, time, uuid
 from . import durable as D
 from concurrent.futures import ThreadPoolExecutor
+from . import handoff as HO
 from pathlib import Path
 from . import core, gambits as G, license as L, memory as M, providers as PV
 
@@ -25,11 +26,11 @@ class RunError(ValueError): pass
 
 class Runner:
     def __init__(self, board, mission, llm=None, accounts=None, memory=None, drex=None, jev=None, role_plan=None, allow_paid=False, approve=None,
-                 http=None, workdir=None, events=(), clock=time.time, run_id=None, plugins=None, parallel=None, store=None, lease_ttl=10.0, max_steps=None, terminals=None, scheduler="event"):
+                 http=None, workdir=None, events=(), clock=time.time, run_id=None, plugins=None, parallel=None, store=None, lease_ttl=10.0, max_steps=None, terminals=None, scheduler="event", on_event=None):
         if not isinstance(board, dict) or not board.get("agents"): raise RunError("board has no agents")
         self.board, self.mission = board, mission; self.llm, self.accounts = llm, dict(accounts or {}); self.mem = memory or M.NullMemory()
         self.drex, self.jev, self.roles = drex, jev, role_plan or {}; self.allow_paid, self.approve = allow_paid, approve or (lambda agent, why: False)
-        self.http, self.workdir, self.events = http, workdir, tuple(events); self.clock = clock; self.plugins = plugins
+        self.on_event = on_event; self.http, self.workdir, self.events = http, workdir, tuple(events); self.clock = clock; self.plugins = plugins
         self.parallel = max(1, int(parallel if parallel is not None else (board.get("settings") or {}).get("parallel", 1))); self._alock = threading.Lock()   # parallel=1 (default) = the original strictly sequential order
         self.run_id = run_id or "run-" + uuid.uuid4().hex[:8]; board.setdefault("board_id", "board")
         self.eff = core.effective_of(board); self.state = {a["id"]: {"status": "pending", "output": "", "tokens": 0, "failures": 0, "model": a.get("model") or core.DEFAULT_MODEL, "notes": []} for a in board["agents"]}
@@ -62,7 +63,7 @@ class Runner:
 
     def _prompt(self, aid):
         e = self.eff(aid); up = [x for x in G.managers_of(self.board, aid)]
-        ctx = "\n\n".join(f"OUTPUT FROM {self._agent(u)['name']}:\n{self.state[u]['output'][:2500]}" for u in up if self.state[u]["status"] == "done" and self.state[u]["output"])
+        ctx = "\n\n".join(HO.render(self._agent(u)['name'], HO.extract(self.state[u]['output'])) for u in up if self.state[u]["status"] == "done" and self.state[u]["output"])
         mem = M.context_for(self.mem, e, e["name"], self.mission, self.board.get("board_id"))
         return core._agent_prompt(e, self.board, self.mission), "\n\n".join(x for x in (mem, ctx, "Do your part of the mission now. Be concise and concrete.") if x)
 
@@ -211,9 +212,15 @@ class Runner:
             self._gambits(aid, "done")
         except Exception as ex:                                                # any single-agent failure is contained and recorded
             st["failures"] += 1; st.update(status="failed", output=f"{type(ex).__name__}: {str(ex)[:300]}"); self._note(aid, f"failed: {type(ex).__name__}: {str(ex)[:120]}"); self._gambits(aid, "failed")
+        self._emit({"done": "completed", "failed": "failed"}.get(st["status"]), {"run_id": self.run_id, "agent": aid, "name": a["name"], "tokens": st["tokens"]})
         if self.jev:
             try: self.jev.record(self.run_id, self.board["board_id"], aid, f"{a['name']}: {self.mission[:80]}", {"done": "done", "failed": "failed"}.get(st["status"], "queued"), {"tokens": st["tokens"]}, st["output"] if st["status"] == "failed" else None)
             except Exception as ex: self._note(aid, f"jev record failed: {ex}")
+
+    def _emit(self, event, payload):
+        if self.on_event and event:
+            try: self.on_event(event, payload)
+            except Exception as ex: self.log.append({"t": self.clock(), "agent": None, "msg": f"on_event failed: {type(ex).__name__}"})      # a webhook can never break a run
 
     # ------------------------------------------------------------ run
     def cancel(self):

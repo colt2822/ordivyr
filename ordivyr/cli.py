@@ -115,6 +115,7 @@ def main(argv=None):
     s = sub.add_parser("new"); srv(s); s.add_argument("template"); s.add_argument("-o", "--out")
     s = sub.add_parser("validate"); s.add_argument("board")
     s = sub.add_parser("replay", help="re-run a board against a recorded transcript: no model calls, $0"); s.add_argument("board"); s.add_argument("run", help="transcript path or run id"); s.add_argument("--home"); s.add_argument("--parallel", type=int); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("scorecard", help="completion rate / failures / tokens per board from recorded runs"); s.add_argument("--home")
     s = sub.add_parser("run"); srv(s); s.add_argument("--home"); s.add_argument("board"); s.add_argument("--mission", required=True); s.add_argument("--memory"); s.add_argument("--memory-backend", choices=["sqlite", "nova"], default="sqlite"); s.add_argument("--tenant", default="local"); s.add_argument("--project", default="default"); s.add_argument("--jev-db"); s.add_argument("--jev-src"); s.add_argument("--json", action="store_true"); s.add_argument("--log", help="write the run transcript to this path (default: <home>/runs/<run_id>.json, --log none to disable)")
     s.add_argument("--workdir", help="folder the agents' file tools are confined to"); s.add_argument("--durable", help="durable task DB: each agent is a fenced, resumable task"); s.add_argument("--run-id"); s.add_argument("--max-steps", type=int); s.add_argument("--lease-ttl", type=float, default=10.0)
     s = sub.add_parser("durable"); s.add_argument("action", choices=["status", "audit", "reap", "worker", "supervise"]); s.add_argument("args", nargs=argparse.REMAINDER)
@@ -154,6 +155,9 @@ def main(argv=None):
             if needs: print(f"note: {len(needs)} agent(s) still on the free deterministic model", file=sys.stderr)
         elif a.cmd == "validate":
             r = core.validate(json.load(open(a.board))); out(r); return 1 if r["errors"] else 0
+        elif a.cmd == "scorecard":
+            from . import scorecard as SCD
+            out(SCD.scorecard(SCD.collect(_home(a) / "runs")))
         elif a.cmd == "replay":
             from . import replay as RP
             res, diff = RP.replay(json.load(open(a.board)), RP.load(a.run, _home(a)), parallel=a.parallel)

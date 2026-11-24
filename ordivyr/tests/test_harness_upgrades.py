@@ -26,3 +26,63 @@ def test_replay_matches_recording_and_flags_changes(tmp_path):
     res, diff = RP.replay(board, first); assert res["status"] == first["status"] and diff == []
     tampered = json.loads(json.dumps(first)); tampered["agents"]["a"]["status"] = "failed"; tampered["agents"]["a"]["output"] = "boom"
     res, diff = RP.replay(board, tampered); assert res["agents"]["a"]["status"] == "failed" and res["agents"]["b"]["status"] == "blocked"
+
+
+def test_handoff_block_and_derived_and_caps():
+    from ordivyr import handoff as HO
+    h = HO.extract('done\n```handoff\n{"summary":"S","changed_files":["a.py"],"junk":1,"open_risks":"x"}\n```')
+    assert h == {"summary": "S", "changed_files": ["a.py"], "artifacts": [], "open_risks": []}
+    d = HO.extract("Edited src/app/main.py\nRisk: flaky net\n" + "x" * 5000)
+    assert d["changed_files"] == ["src/app/main.py"] and d["open_risks"] == ["flaky net"] and len(d["summary"]) <= 900
+
+
+def test_provider_retries_transient_then_succeeds_and_fallback(monkeypatch):
+    from ordivyr import providers as PV
+    monkeypatch.setattr(PV, "_sleep", lambda s: None); calls = []
+    def http(m, u, h, b, t): calls.append(u); return (529, b"{}") if len(calls) < 3 else (200, b'{"ok":1}')
+    assert PV._call(http, "POST", "http://x/v1", {}, {}, 5) == {"ok": 1} and len(calls) == 3
+    always = lambda m, u, h, b, t: (503, b"{}")
+    try: PV._call(always, "POST", "http://x/v1", {}, {}, 5); assert False
+    except PV.ProviderError: pass
+    assert 0 <= PV.backoff_delay(3, rnd=lambda: 1.0) <= PV.BACKOFF_CAP and PV.backoff_delay(0, retry_after=2) == 2
+
+
+def test_signed_webhooks_roundtrip_and_runner_emits():
+    from ordivyr import webhooks_out as WO
+    got = []; em = WO.Emitter("https://example.test/h", "s3cret", post=lambda u, b, h, t: (got.append((b, h)), 200)[1], background=False)
+    r = RUN.Runner(_board(), "m", on_event=em).run(); assert r["status"] == "done" and len(got) == 2
+    body, hd = got[0]; assert WO.verify("s3cret", body, hd) and not WO.verify("wrong", body, hd) and not WO.verify("s3cret", body + b"x", hd) and not WO.verify("s3cret", body, hd, now=0)
+    for bad in (("http://evil.test/h", "k"), ("ftp://x/h", "k"), ("https://x/h", "")):
+        try: WO.Emitter(*bad); assert False
+        except ValueError: pass
+
+
+def test_workspace_isolation_conflict_and_promotion(tmp_path):
+    from ordivyr import workspace as W
+    src = tmp_path / "src"; src.mkdir(); (src / "a.txt").write_text("a"); (src / "b.txt").write_text("b")
+    w1, w2 = W.open_workspace(src, "n1", tmp_path), W.open_workspace(src, "n2", tmp_path)
+    (w1.dir / "a.txt").write_text("a1"); (w1.dir / "new.txt").write_text("n"); (w2.dir / "a.txt").write_text("a2"); (w2.dir / "b.txt").write_text("b2")
+    assert w1.promote() == {"added": ["new.txt"], "modified": ["a.txt"], "deleted": []} and (src / "a.txt").read_text() == "a1"
+    try: w2.promote(); assert False
+    except W.Conflict as c: assert c.files == ["a.txt"]
+    assert (src / "b.txt").read_text() == "b"                       # refused as a whole: nothing from w2 landed
+    w1.close(); w2.close()
+
+
+def test_scopes_enforced_fail_closed():
+    from ordivyr import scopes as S
+    assert S.allowed("coder", "write_file") and not S.allowed("reviewer", "write_file") and not S.allowed("researcher", "run_command") and not S.allowed("mystery", "edit_file")
+    call = S.guard("reviewer", lambda n, a: "ran"); assert call("read_file", {}) == "ran" and call("edit_file", {}).startswith("ERROR")
+
+
+def test_toolbox_scope_blocks_write_even_when_write_enabled(tmp_path):
+    box = AL.ToolBox(tmp_path, write=True, web=False, ask=False); box.scope = "reviewer"
+    assert box.call("write_file", {"path": "x.txt", "content": "hi"}).startswith("ERROR") and not (tmp_path / "x.txt").exists()
+    box.scope = "coder"; box.call("write_file", {"path": "x.txt", "content": "hi"}); assert (tmp_path / "x.txt").read_text() == "hi"
+
+
+def test_scorecard_aggregates(tmp_path):
+    from ordivyr import scorecard as SC
+    r1 = RUN.Runner(_board(), "m").run(); r1["board_id"] = "bx"; r2 = json.loads(json.dumps(r1)); r2["status"] = "failed"; r2["agents"]["a"]["status"] = "failed"
+    (tmp_path / "1.json").write_text(json.dumps(r1)); (tmp_path / "2.json").write_text(json.dumps(r2)); (tmp_path / "junk.json").write_text("{")
+    c = SC.scorecard(SC.collect(tmp_path))["bx"]; assert c["runs"] == 2 and c["completion_rate"] == 0.5 and c["agent_failure_rate"] == 0.25

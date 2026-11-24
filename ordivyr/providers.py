@@ -9,7 +9,7 @@ over plain http unless the host is loopback. Providers here are TEXT-ONLY (no to
 Everything takes an injectable `http` callable so tests never touch the network.
 """
 from __future__ import annotations
-import http.client, json, re, socket, threading, urllib.error, urllib.request
+import http.client, json, random, re, socket, threading, time, urllib.error, urllib.request
 from urllib.parse import urlparse
 
 # key: label, protocol, base url, needs a key, suggested models (free text is always allowed)
@@ -87,8 +87,22 @@ def _urlopen(method, url, headers, body, timeout):
         return st, data
 
 
+RETRY_STATUS = (503, 529); RETRIES = 2; BACKOFF_BASE = 0.5; BACKOFF_CAP = 8.0      # 429 is NOT retried here: an account pool fails over to the next account immediately
+_sleep = time.sleep
+
+
+def backoff_delay(attempt, retry_after=None, rnd=random.random):
+    """Exponential with full jitter, capped; a server Retry-After wins (also capped)."""
+    if retry_after is not None: return min(BACKOFF_CAP, max(0.0, float(retry_after)))
+    return rnd() * min(BACKOFF_CAP, BACKOFF_BASE * (2 ** attempt))
+
+
 def _call(http, method, url, headers, payload, timeout):
-    st, raw = (http or _urlopen)(method, url, headers, None if payload is None else json.dumps(payload).encode(), timeout)
+    body = None if payload is None else json.dumps(payload).encode()
+    for attempt in range(RETRIES + 1):
+        st, raw = (http or _urlopen)(method, url, headers, body, timeout)
+        if st not in RETRY_STATUS or attempt == RETRIES: break
+        _sleep(backoff_delay(attempt))                          # 429/503/529: transient, same request, same task (no new fence, no lost step state)
     try: j = json.loads(raw or b"{}")
     except ValueError: j = {}
     if st in (401, 403): raise ProviderError("the provider rejected the API key")
@@ -135,3 +149,12 @@ def chat(protocol, base, key, model, system, messages, http=None, timeout=90, ma
               "messages": [{"role": "system", "content": system}] + [{"role": m["role"], "content": m["text"]} for m in messages]}, timeout)
     text = (((j.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
     return text, int((j.get("usage") or {}).get("total_tokens") or 0), j.get("model") or model
+
+
+def chat_with_fallback(chain, system, messages, http=None, timeout=90, max_tokens=2048):
+    """chain = [{"protocol","base","key","model"}, ...] tried in order on LimitError/ProviderError (after the per-provider backoff). -> (text, tokens, model, index_used)."""
+    last = None
+    for i, c in enumerate(chain):
+        try: t, tk, m = chat(c["protocol"], c["base"], c.get("key", ""), c["model"], system, messages, http=http, timeout=timeout, max_tokens=max_tokens); return t, tk, m, i
+        except (LimitError, ProviderError) as e: last = e
+    raise last or ProviderError("empty fallback chain")
