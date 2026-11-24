@@ -17,7 +17,7 @@ def collect(runs_dir):
 def scorecard(rows):
     boards = defaultdict(lambda: {"runs": 0, "done": 0, "failed_agents": 0, "agents": 0, "tokens": 0, "seconds": 0.0, "gambit_actions": defaultdict(int)})
     for t in rows:
-        b = boards[t.get("board_id") or t.get("board") or "unknown"]; b["runs"] += 1; b["done"] += t.get("status") == "done"; b["seconds"] += float(t.get("seconds") or 0)
+        b = boards[t.get("board_id") or t.get("board_name") or "unknown"]; b["runs"] += 1; b["done"] += t.get("status") == "done"; b["seconds"] += float(t.get("seconds") or 0)
         for a in t["agents"].values(): b["agents"] += 1; b["failed_agents"] += a.get("status") in ("failed", "blocked"); b["tokens"] += int(a.get("tokens") or 0)
         for x in t.get("actions") or []: b["gambit_actions"][str((x or {}).get("action") or (x or {}).get("kind") or "action")] += 1
     return {k: {"runs": v["runs"], "completion_rate": round(v["done"] / v["runs"], 3), "agent_failure_rate": round(v["failed_agents"] / max(1, v["agents"]), 3),

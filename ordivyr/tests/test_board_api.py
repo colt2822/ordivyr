@@ -85,16 +85,10 @@ def test_sse_stream_delivers_steps_and_end_and_hides_other_orgs(w):
     s, r, _ = call(w, "GET", f"/v1/projects/p1/jobs/{jid}/stream"); assert s == 401
 
 
-def test_sse_stream_limit_per_key_is_429(w):
+def test_sse_stream_slots_are_released_after_each_stream(w):
+    """Sequential streams beyond MAX_STREAMS must all succeed (no slot leak). The 429 branch itself is not exercised here."""
     pt, ka, kb = setup(w)
     s, j, _ = call(w, "POST", "/v1/projects/p1/jobs", ka, {"prompt": "go [[hello]]", "agent_id": "ag"}); jid = j["job_id"]
-    import ordivyr.board.api as A2
-    held = []
-    try:
-        for _ in range(4):
-            st = call(w, "GET", f"/v1/projects/p1/jobs/{jid}", ka)[0]; assert st == 200
-        # slots are released when each stream ends: four sequential streams must all succeed, proving no leak
-        for _ in range(6):
-            req = urllib.request.Request(w.api + f"/v1/projects/p1/jobs/{jid}/stream", headers={"Authorization": "Bearer " + ka})
-            with urllib.request.urlopen(req, timeout=20) as r: assert r.status == 200; r.read()
-    finally: pass
+    for _ in range(6):
+        req = urllib.request.Request(w.api + f"/v1/projects/p1/jobs/{jid}/stream", headers={"Authorization": "Bearer " + ka})
+        with urllib.request.urlopen(req, timeout=20) as r: assert r.status == 200; r.read()

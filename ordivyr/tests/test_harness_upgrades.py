@@ -119,3 +119,37 @@ def test_webhook_flush_and_slow_endpoint_does_not_block():
     from ordivyr import webhooks_out as WO
     gate = threading.Event(); em = WO.Emitter("https://example.test/h", "k", post=lambda u, b, h, t: (gate.wait(5), 200)[1])
     t0 = time.time(); em("completed", {}); assert time.time() - t0 < 0.5 and not em.flush(0.05); gate.set(); assert em.flush(5) and em.delivered == 1
+
+
+def test_workspace_promote_never_deletes_gitignored_files(tmp_path):
+    import subprocess
+    from ordivyr import workspace as W
+    src = tmp_path / "repo"; src.mkdir(); (src / "a.txt").write_text("a"); (src / ".gitignore").write_text("secret.env\n")
+    for c in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i"]): subprocess.run(["git", "-C", str(src)] + c, check=True, capture_output=True)
+    (src / "secret.env").write_text("KEY=1"); w = W.open_workspace(src, "n", tmp_path); assert w.mode == "worktree"
+    (w.dir / "b.txt").write_text("b"); w.promote(); assert (src / "secret.env").read_text() == "KEY=1" and (src / "b.txt").exists(); w.close()
+
+
+def test_scope_field_passes_board_validation():
+    from ordivyr import core
+    b = _board(); b["agents"][0]["scope"] = "reviewer"; assert core.validate(b)["errors"] == []
+
+
+def _scripted(calls):
+    from ordivyr.tests.test_agentloop import seq_http, oa_call
+    return seq_http([oa_call(n, a, cid=f"c{i}") for i, (n, a) in enumerate(calls)])
+
+
+def test_loop_stops_on_alternating_calls(tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    calls = [("read_file", {"path": "a.txt"}), ("list_files", {})] * 6
+    box = AL.ToolBox(tmp_path, write=False, web=False, ask=False)
+    text, tk, used, steps, stop = AL.run("openai", "http://127.0.0.1:1", "", "m", "s", "p", box, http=_scripted(calls), max_steps=20)
+    assert stop == "repeat_failure" and "alternated" in text
+
+
+def test_loop_stops_on_repeated_failures_to_one_path(tmp_path):
+    calls = [("edit_file", {"path": "nope.txt", "old_string": f"o{i}", "new_string": "n"}) for i in range(10)]
+    box = AL.ToolBox(tmp_path, write=True, web=False, ask=False)
+    text, tk, used, steps, stop = AL.run("openai", "http://127.0.0.1:1", "", "m", "s", "p", box, http=_scripted(calls), max_steps=20)
+    assert stop == "repeat_failure" and "nope.txt" in text and "varying arguments" in text

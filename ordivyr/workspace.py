@@ -48,10 +48,10 @@ class Workspace:
 
 
 def open_workspace(src, name="node", parent=None):
-    src = Path(src).resolve(); base = snapshot(src); dest = Path(tempfile.mkdtemp(prefix=f"ordivyr-ws-{name}-", dir=parent)); shutil.rmtree(dest)
+    src = Path(src).resolve(); dest = Path(tempfile.mkdtemp(prefix=f"ordivyr-ws-{name}-", dir=parent)); shutil.rmtree(dest)
     if (src / ".git").exists() and not subprocess.run(["git", "-C", str(src), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         r = subprocess.run(["git", "-C", str(src), "worktree", "add", "--detach", str(dest)], capture_output=True)
-        if r.returncode == 0: return Workspace(src, dest, base, "worktree")
+        if r.returncode == 0: return Workspace(src, dest, snapshot(dest), "worktree")          # base = what the workspace really contains (ignored files are not checked out)
     r = subprocess.run(["cp", "-a", "--reflink=auto", str(src), str(dest)], capture_output=True)
     if r.returncode != 0: shutil.copytree(src, dest, symlinks=True)
-    return Workspace(src, dest, base, "copy")
+    return Workspace(src, dest, snapshot(dest), "copy")

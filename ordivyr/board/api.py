@@ -242,8 +242,9 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
             """text/event-stream of one job's lifecycle, steps and spend-relevant status. Headers go out only after the job is authorised (so 403/404 stay JSON)."""
             b._scope(p, project, "read"); b._row(p.org, project, jid)
             with streams_lock:
-                if streams.get(p.kid, 0) >= MAX_STREAMS: return self._send(429, {"error": {"code": "rate_limited", "message": f"at most {MAX_STREAMS} live streams per key"}})
-                streams[p.kid] = streams.get(p.kid, 0) + 1
+                over = streams.get(p.kid, 0) >= MAX_STREAMS
+                if not over: streams[p.kid] = streams.get(p.kid, 0) + 1
+            if over: return self._send(429, {"error": {"code": "rate_limited", "message": f"at most {MAX_STREAMS} live streams per key"}})
             try:
                 self._code = 200; self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Cache-Control", "no-store"); self.send_header("X-Accel-Buffering", "no")
                 self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Trace-Id", getattr(self, "_trace", "-")); self.send_header("Connection", "close"); self.end_headers(); self.close_connection = True
