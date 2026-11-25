@@ -2,6 +2,7 @@
 // ORDIVYR Board customer dashboard. Live data only (no mock rows). SECURITY: every API-supplied value is rendered as a text node (markup is never parsed);
 // the session token lives in this closure only (not in browser storage, so a reload signs you out and an XSS cannot read a persisted token); CSP forbids inline script/style.
 const $ = (s) => document.querySelector(s);
+const v = $("#view");          // the main content area (was never bound: show() threw ReferenceError on every load)
 const S = {tok: null, me: null, tab: "overview", proj: null, projects: [], job: null, pending: null, enrolTok: null};
 const TABS = {overview: "Overview", jobs: "Jobs", agents: "Agents", schedules: "Schedules", workers: "Workers", billing: "Spending", secrets: "Secrets", team: "Team", keys: "Keys", security: "Security", audit: "Audit"};
 const ADMIN_ONLY = new Set(["secrets", "team", "keys"]);
@@ -18,6 +19,21 @@ function el(tag, props, ...kids) {
   for (const [k, v] of Object.entries(props || {})) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null && v !== false) e[k] = v; }
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return e;
+}
+function waterfall(t) {
+  // Pure DOM + CSSOM (node.style.x = ...): the CSP forbids style="" attributes, so widths are set after creation.
+  const jobs = (t && t.jobs || []).filter((j) => j.segments.length); if (!jobs.length) return el("p", {class: "muted"}, "No timing data (events were purged or the job has not started).");
+  const t0 = Math.min(...jobs.map((j) => j.segments[0].start)), t1 = Math.max(...jobs.map((j) => j.segments[j.segments.length - 1].end)), span = Math.max(t1 - t0, 0.001);
+  const pct = (x) => ((x - t0) / span * 100); const dur = (a, b) => (b - a < 1 ? Math.round((b - a) * 1000) + " ms" : (b - a).toFixed(1) + " s");
+  const rows = jobs.map((j) => {
+    const track = el("div", {class: "wf-track"});
+    for (const g of j.segments) { const b = el("div", {class: "wf-seg wf-" + g.phase + (g.open ? " wf-open" : ""), title: `${g.phase}${g.phase === "running" ? " (model + tools)" : ""} · attempt ${g.attempt} · ${dur(g.start, g.end)}`}); b.style.left = pct(g.start) + "%"; b.style.width = Math.max(pct(g.end) - pct(g.start), 0.4) + "%"; track.append(b); }
+    for (const x of j.ticks || []) { const k = el("div", {class: "wf-tick"}); k.style.left = pct(x) + "%"; track.append(k); }
+    const lab = el("div", {class: "wf-label mono"}, "  ".repeat(Math.min(j.depth || 0, 6)) + (j.agent || j.job_id), " ", stamp(j.status));
+    return el("div", {class: "wf-row"}, lab, track);
+  });
+  const legend = el("div", {class: "wf-legend muted"}, ["queued", "running", "validating", "held"].map((p) => el("span", {}, el("i", {class: "wf-sw wf-" + p}), p === "running" ? "running (model + tools)" : p)), el("span", {}, el("i", {class: "wf-sw wf-tickkey"}), "tool output"), el("span", {class: "mono"}, "total " + dur(t0, t1) + (t.truncated ? " · first 100 jobs" : "")));
+  return el("div", {class: "wf"}, legend, rows);
 }
 const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "-");
 const usd = (c) => "$" + (c / 100).toFixed(2);
@@ -117,7 +133,7 @@ async function jobOutputs(project, job) {
   return cached;
 }
 async function jobDetail() {
-  const [j, ev, logs] = await Promise.all([api("GET", `/v1/projects/${S.proj}/jobs/${S.job}`), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/events`), jobOutputs(S.proj, S.job)]);
+  const [j, ev, logs, tim] = await Promise.all([api("GET", `/v1/projects/${S.proj}/jobs/${S.job}`), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/events`), jobOutputs(S.proj, S.job), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/timings`).catch(() => null)]);
   const u = (j.result && j.result.usage) || {}; const res = j.result || {};
   const nodes = [panel("Job " + j.job_id, [el("p", {}, stamp(j.status), " ", el("span", {class: "mono muted"}, `attempt ${j.attempt || 1} · depth ${j.depth} · ${j.agent_id || ""}`)),
     el("div", {class: "row"}, btn("← Back", () => { S.job = null; }), canWrite() && ["queued", "running", "claimed"].includes(j.status) ? btn("Cancel", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/cancel`, {}), "bad") : null, j.status === "held" && canWrite() ? btn("Approve retry", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/approve`, {resolution: "retry"})) : null),
@@ -125,6 +141,7 @@ async function jobDetail() {
     el("h3", {class: "faint"}, "Verification"), el("pre", {}, JSON.stringify(res.completion || {}, null, 2)),
     el("h3", {class: "faint"}, "Artifacts"), el("pre", {}, JSON.stringify(res.artifacts || [], null, 2)),
     j.trace ? el("p", {class: "mono muted"}, "trace " + j.trace) : null, el("p", {class: "mono muted gap"}, `tokens in/out ${u.prompt_tokens ?? "unknown"}/${u.completion_tokens ?? "unknown"} · tool calls ${u.tool_calls ?? "unknown"} · cost ${u.cost_usd == null ? "unknown" : "$" + u.cost_usd.toFixed(4)}`)], "pink"),
+    panel("Waterfall", tim ? waterfall(tim) : el("p", {class: "muted"}, "Timings unavailable."), "wide"),
     panel("Timeline", table(["when", "event", "worker"], ev.events.map((e) => ({cells: [when(e.ts), e.kind, e.worker || ""]}))), "cyan"),
     panel("Execution log", logs.outputs.map((x) => el("div", {}, el("p", {class: "mono muted"}, `${when(x.ts)} · ${x.tool}`), el("pre", {}, JSON.stringify(x.args), "\n", x.output))), "wide")];
   if ((j.children || []).length) nodes.push(panel("Delegated children", table(["job"], j.children.map((c) => ({id: c, cells: [el("span", {class: "mono"}, c)]})), (r) => { S.job = r.id; show(); }), "violet"));
