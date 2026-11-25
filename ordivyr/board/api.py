@@ -153,6 +153,8 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
     def _aj(p, m, body, q): return b.approve_job(p, m["project"], m["jid"], body.get("resolution", "retry"))
     @route("GET", "/v1/projects/{project}/jobs/{jid}/events")
     def _ej(p, m, body, q): return {"events": b.job_events(p, m["project"], m["jid"])}
+    @route("GET", "/v1/projects/{project}/jobs/{jid}/timings")
+    def _tj(p, m, body, q): return b.job_timings(p, m["project"], m["jid"])
     @route("GET", "/v1/projects/{project}/jobs/{jid}/outputs")
     def _oj(p, m, body, q):
         rows = b.job_outputs(p, m["project"], m["jid"], _n(int, q.get("after", [0])[0], 0),

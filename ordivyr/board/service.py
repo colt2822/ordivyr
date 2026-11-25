@@ -472,6 +472,18 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
             time.sleep(poll)
         emit("end", {"status": last, "truncated": True}); return None
 
+    def job_timings(self, p, project, job_id, cap=100):
+        """Phase timeline for this job's whole delegation tree (same root), at most `cap` jobs. One history query per job, on demand only (never inside job_view/list_jobs)."""
+        from . import timings as TM
+        self._scope(p, project, "read"); r = self._row(p.org, project, job_id); now = self.clock()
+        rows = self.db.c().execute("SELECT * FROM jobs WHERE org=? AND project=? AND root=? ORDER BY created, rowid LIMIT ?", (p.org, project, r["root"], cap)).fetchall()
+        tasks = self.store.get_many(x["tid"] for x in rows if x["tid"] is not None); out = []
+        for x in rows:
+            v = self.job_view(x, task=tasks.get(x["tid"])); seg = TM.segments(x["created"], [{"ts": e["ts"], "kind": e["kind"], "detail": json.loads(e["detail"]) if e["detail"] else None} for e in self.store.history(x["tid"])] if x["tid"] is not None else [], now)
+            ticks = [o["ts"] for o in self.store.task_outputs(x["tid"], 0, 200)] if x["tid"] is not None else []
+            out.append({"job_id": x["job_id"], "parent": x["parent"], "depth": x["depth"], "agent": x["agent_id"], "status": v["status"], "created": x["created"], "ticks": ticks, **seg})
+        return {"root": r["root"], "jobs": out, "truncated": len(rows) >= cap}
+
     def job_outputs(self, p, project, job_id, after=0, limit=100):
         self._scope(p, project, "read")
         row = self._row(p.org, project, job_id)
