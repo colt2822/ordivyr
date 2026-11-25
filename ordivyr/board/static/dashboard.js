@@ -20,15 +20,22 @@ function el(tag, props, ...kids) {
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return e;
 }
+const timCache = new Map();          // key -> timings of a FINISHED tree (the 5 s refresh must not re-query it); live trees are refetched
+async function timings(project, job) {
+  const key = `${S.me.org}/${project}/${job}`; if (timCache.has(key)) return timCache.get(key);
+  const t = await api("GET", `/v1/projects/${project}/jobs/${job}/timings`).catch(() => null);
+  if (t && t.jobs.length && t.jobs.every((j) => ["completed", "failed", "cancelled"].includes(j.status))) timCache.set(key, t);
+  return t;
+}
 function waterfall(t) {
-  // Pure DOM + CSSOM (node.style.x = ...): the CSP forbids style="" attributes, so widths are set after creation.
+  // Pure DOM + CSSOM (Object.assign(node.style, ...)): the CSP forbids style="" attributes, so widths are set after creation.
   const jobs = (t && t.jobs || []).filter((j) => j.segments.length); if (!jobs.length) return el("p", {class: "muted"}, "No timing data (events were purged or the job has not started).");
   const t0 = Math.min(...jobs.map((j) => j.segments[0].start)), t1 = Math.max(...jobs.map((j) => j.segments[j.segments.length - 1].end)), span = Math.max(t1 - t0, 0.001);
   const pct = (x) => ((x - t0) / span * 100); const dur = (a, b) => (b - a < 1 ? Math.round((b - a) * 1000) + " ms" : (b - a).toFixed(1) + " s");
   const rows = jobs.map((j) => {
     const track = el("div", {class: "wf-track"});
-    for (const g of j.segments) { const b = el("div", {class: "wf-seg wf-" + g.phase + (g.open ? " wf-open" : ""), title: `${g.phase}${g.phase === "running" ? " (model + tools)" : ""} · attempt ${g.attempt} · ${dur(g.start, g.end)}`}); b.style.left = pct(g.start) + "%"; b.style.width = Math.max(pct(g.end) - pct(g.start), 0.4) + "%"; track.append(b); }
-    for (const x of j.ticks || []) { const k = el("div", {class: "wf-tick"}); k.style.left = pct(x) + "%"; track.append(k); }
+    for (const g of j.segments) { const b = el("div", {class: "wf-seg wf-" + g.phase + (g.open ? " wf-open" : ""), title: `${g.phase}${g.phase === "running" ? " (model + tools)" : ""} · attempt ${g.attempt} · ${dur(g.start, g.end)}`}); Object.assign(b.style, {left: pct(g.start) + "%", width: Math.max(pct(g.end) - pct(g.start), 0.4) + "%"}); track.append(b); }
+    for (const x of j.ticks || []) { const k = el("div", {class: "wf-tick"}); Object.assign(k.style, {left: pct(x) + "%"}); track.append(k); }
     const lab = el("div", {class: "wf-label mono"}, "  ".repeat(Math.min(j.depth || 0, 6)) + (j.agent || j.job_id), " ", stamp(j.status));
     return el("div", {class: "wf-row"}, lab, track);
   });
@@ -133,7 +140,7 @@ async function jobOutputs(project, job) {
   return cached;
 }
 async function jobDetail() {
-  const [j, ev, logs, tim] = await Promise.all([api("GET", `/v1/projects/${S.proj}/jobs/${S.job}`), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/events`), jobOutputs(S.proj, S.job), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/timings`).catch(() => null)]);
+  const [j, ev, logs, tim] = await Promise.all([api("GET", `/v1/projects/${S.proj}/jobs/${S.job}`), api("GET", `/v1/projects/${S.proj}/jobs/${S.job}/events`), jobOutputs(S.proj, S.job), timings(S.proj, S.job)]);
   const u = (j.result && j.result.usage) || {}; const res = j.result || {};
   const nodes = [panel("Job " + j.job_id, [el("p", {}, stamp(j.status), " ", el("span", {class: "mono muted"}, `attempt ${j.attempt || 1} · depth ${j.depth} · ${j.agent_id || ""}`)),
     el("div", {class: "row"}, btn("← Back", () => { S.job = null; }), canWrite() && ["queued", "running", "claimed"].includes(j.status) ? btn("Cancel", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/cancel`, {}), "bad") : null, j.status === "held" && canWrite() ? btn("Approve retry", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/approve`, {resolution: "retry"})) : null),

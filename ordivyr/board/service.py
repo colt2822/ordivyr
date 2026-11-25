@@ -480,9 +480,9 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
         tasks = self.store.get_many(x["tid"] for x in rows if x["tid"] is not None); out = []
         for x in rows:
             v = self.job_view(x, task=tasks.get(x["tid"])); seg = TM.segments(x["created"], [{"ts": e["ts"], "kind": e["kind"], "detail": json.loads(e["detail"]) if e["detail"] else None} for e in self.store.history(x["tid"])] if x["tid"] is not None else [], now)
-            ticks = [o["ts"] for o in self.store.task_outputs(x["tid"], 0, 200)] if x["tid"] is not None else []
+            ots = getattr(self.store, "task_output_ts", None); ticks = ([] if x["tid"] is None else ots(x["tid"], 200) if ots else [o["ts"] for o in self.store.task_outputs(x["tid"], 0, 200)])
             out.append({"job_id": x["job_id"], "parent": x["parent"], "depth": x["depth"], "agent": x["agent_id"], "status": v["status"], "created": x["created"], "ticks": ticks, **seg})
-        return {"root": r["root"], "jobs": out, "truncated": len(rows) >= cap}
+        return {"root": r["root"], "jobs": out, "truncated": len(rows) >= cap and self.db.c().execute("SELECT COUNT(*) FROM jobs WHERE org=? AND project=? AND root=?", (p.org, project, r["root"])).fetchone()[0] > cap}
 
     def job_outputs(self, p, project, job_id, after=0, limit=100):
         self._scope(p, project, "read")

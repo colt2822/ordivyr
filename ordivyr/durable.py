@@ -341,6 +341,10 @@ class Store:
     def record_output(self, tid, fence, tool, args, output):
         with self.tx() as c: self._own(c, tid, fence, ACTIVE); c.execute("INSERT INTO outputs(task_id,fence,ts,tool,args,output) VALUES(?,?,?,?,?,?)", (tid, fence, self.clock(), tool, _j(args), str(output)[:20000]))
 
+    def task_output_ts(self, tid, limit=200):
+        """Timestamps only (the waterfall's tick marks) - never loads tool output text."""
+        return [r[0] for r in self._conn().execute("SELECT ts FROM outputs WHERE task_id=? ORDER BY id LIMIT ?", (tid, max(1, min(int(limit), 200))))]
+
     def task_outputs(self, tid, after=0, limit=100):
         rows = self._conn().execute("SELECT * FROM outputs WHERE task_id=? AND id>? ORDER BY id LIMIT ?",
                                     (tid, max(0, int(after)), max(1, min(int(limit), 200))))
