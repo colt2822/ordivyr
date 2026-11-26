@@ -473,12 +473,16 @@ class Board(AccountsMixin, SpendingMixin, OpsMixin, MailMixin, ReliabilityMixin)
         across processes), then a final `end` with the job view. Authorisation happens once, up front; the stream stops on a terminal status, a dead client or max_s."""
         self._scope(p, project, "read"); r = self._row(p.org, project, job_id); seen_ev = 0; t0 = time.monotonic(); last = None
         while alive() and time.monotonic() - t0 < max_s:
+            r = self._row(p.org, project, job_id)                     # re-read: a job not yet dispatched has no task id when the stream opens
+            v = self.job_view(r)                                      # status BEFORE events: whatever finished the job is then already readable below
             if r["tid"] is not None:
                 ev = self.job_events(p, project, job_id)
                 for e in ev[seen_ev:]: emit("event", e)
                 seen_ev = len(ev)
-                for o in self.store.task_outputs(r["tid"], after, 200): after = max(after, o["id"]); emit("step", o)
-            v = self.job_view(self._row(p.org, project, job_id))
+                while True:                                           # drain fully, so the `end` event never cuts off a backlog
+                    batch = self.store.task_outputs(r["tid"], after, 200)
+                    for o in batch: after = max(after, o["id"]); emit("step", o)
+                    if len(batch) < 200 or not alive(): break
             if v["status"] != last: last = v["status"]; emit("status", {"status": v["status"], "phase": v.get("phase"), "attempt": v.get("attempt")})
             if v["status"] in ("completed", "failed", "cancelled"): emit("end", v); return v
             time.sleep(poll)
