@@ -43,7 +43,6 @@ function waterfall(t) {
   return el("div", {class: "wf"}, legend, rows);
 }
 const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "-");
-const usd = (c) => "$" + (c / 100).toFixed(2);
 const stamp = (s) => el("span", {class: "stamp " + String(s).replace(/[^a-z_]/gi, "")}, String(s).replace("_", " "));
 const panel = (title, body, cls = "") => el("section", {class: "panel " + cls}, el("h2", {}, title), el("div", {class: "body"}, body));
 function table(cols, rows, onrow) {
@@ -56,7 +55,7 @@ function fail(e) { say(e.message || String(e), "bad"); }
 function btn(label, fn, cls = "") { return el("button", {class: "btn small " + cls, onclick: async (ev) => { ev.stopPropagation(); try { await fn(); await show(); } catch (e) { fail(e); } }}, label); }
 function form(fields, submit, onsubmit) {
   const refs = {};
-  const f = el("form", {class: "f", onsubmit: async (ev) => { ev.preventDefault(); const v = {}; for (const [n, i] of Object.entries(refs)) v[n] = i.type === "checkbox" ? i.checked : i.value; try { await onsubmit(v); await show(); } catch (e) { fail(e); } }},
+  const f = el("form", {class: "f", onsubmit: async (ev) => { ev.preventDefault(); const v = {}; for (const [n, i] of Object.entries(refs)) v[n] = i.type === "checkbox" ? i.checked : i.value; try { await onsubmit(v); ev.target.reset(); for (const i of Object.values(refs)) delete i.dataset.dirty; await show(); } catch (e) { fail(e); } }},
     fields.map((x) => { const i = x.options ? el("select", {}, x.options.map((o) => el("option", {value: o}, o))) : x.area ? el("textarea", {placeholder: x.ph || ""}) : el("input", {type: x.type || "text", placeholder: x.ph || "", autocomplete: x.type === "password" ? "current-password" : "off", checked: x.checked}); if (x.value !== undefined) i.value = x.value; refs[x.name] = i; return el("label", {class: "fl"}, x.label, i); }),
     el("div", {class: "row"}, el("button", {class: "btn"}, submit)));
   return f;
@@ -108,7 +107,7 @@ async function overview() {
   const [h, b, a] = await Promise.all([api("GET", "/v1/health"), api("GET", "/v1/spending"), api("GET", "/v1/alerts")]);
   const q = Object.values(h.queue).reduce((s, x) => ({queued: s.queued + x.queued, running: s.running + x.running, failed: s.failed + x.failed}), {queued: 0, running: 0, failed: 0});
   const kp = (n, l) => el("div", {class: "kpi"}, el("b", {}, n), el("span", {}, l));
-  const nodes = [panel("Mission control", [el("div", {class: "bubble " + (h.status === "ok" ? "ok" : "warn")}, h.status === "ok" ? "All systems nominal." : h.status), el("div", {class: "kpis"}, kp(q.queued, "queued"), kp(q.running, "running"), kp(q.failed, "failed"), kp(h.workers.filter((w) => w.online).length + "/" + h.workers.length, "workers online"), kp(usd(b.running.total_cents), "this period"))]),
+  const nodes = [panel("Mission control", [el("div", {class: "bubble " + (h.status === "ok" ? "ok" : "warn")}, h.status === "ok" ? "All systems nominal." : h.status), el("div", {class: "kpis"}, kp(q.queued, "queued"), kp(q.running, "running"), kp(q.failed, "failed"), kp(h.workers.filter((w) => w.online).length + "/" + h.workers.length, "workers online"), kp("$" + Number(b.usage.provider_cost_usd).toFixed(2), "model cost this month"))]),
     panel("Usage", [el("p", {}, `${b.usage.jobs} jobs · ${b.usage.compute_min} compute min this period`), el("p", {class: "muted"}, `Provider cost $${b.usage.provider_cost_usd}`)], "cyan")];
   nodes.push(panel("Alerts", a.alerts.length ? table(["when", "kind", "detail"], a.alerts.slice(0, 8).map((x) => ({cells: [when(x.ts), stamp(x.kind), JSON.stringify(x.detail)]}))) : el("p", {class: "muted"}, "No alerts."), "pink"));
   return nodes;
@@ -118,7 +117,7 @@ async function jobsView() {
   if (S.job) return nodes.concat(await jobDetail());
   const js = (await api("GET", `/v1/projects/${S.proj}/jobs`)).jobs;
   if (canWrite()) { const ags = (await api("GET", `/v1/projects/${S.proj}/agents`)).agents;
-    nodes.push(panel("Launch a job", ags.length ? form([{name: "agent", label: "Agent", options: ags.map((x) => x.id)}, {name: "prompt", label: "Mission", area: true, ph: "What should the agent do?"}], "Launch", async (v) => { const r = await api("POST", `/v1/projects/${S.proj}/jobs`, {agent_id: v.agent, prompt: v.prompt}); say("Launched " + r.job_id); }) : el("p", {class: "muted"}, "Define an agent first (Agents tab)."), "pink")); }
+    nodes.push(panel("Launch a job", ags.length ? form([{name: "agent", label: "Agent", options: ags.map((x) => x.id)}, {name: "prompt", label: "Mission", area: true, ph: "What should the agent do?"}, {name: "workspace", label: "Workspace folder (optional: jobs with the same name share files)", ph: "my-app"}], "Launch", async (v) => { const r = await api("POST", `/v1/projects/${S.proj}/jobs`, {agent_id: v.agent, prompt: v.prompt, ...(v.workspace.trim() ? {workspace: v.workspace.trim()} : {})}); say("Launched " + r.job_id); }) : el("p", {class: "muted"}, "Define an agent first (Agents tab)."), "pink")); }
   nodes.push(panel("Jobs", table(["job", "status", "agent", "depth", "created", ""], js.map((j) => ({id: j.job_id, cells: [el("span", {class: "mono"}, j.job_id), stamp(j.status), j.agent_id || j.agent || "", j.depth, when(j.created),
     el("span", {class: "row"}, canWrite() && ["queued", "running", "claimed"].includes(j.status) ? btn("Cancel", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/cancel`, {}), "bad") : null, canWrite() && ["failed", "cancelled"].includes(j.status) ? btn("Retry", () => api("POST", `/v1/projects/${S.proj}/jobs/${j.job_id}/retry`, {})) : null)]})), (r) => { S.job = r.id; show(); }), "wide"));
   return nodes;
@@ -225,13 +224,29 @@ async function auditView() {
   return [panel("Audit log", [el("p", {class: a.chain_ok ? "" : "bad"}, stamp(a.chain_ok ? "ok" : "bad"), a.chain_ok ? " hash chain verified" : " CHAIN BROKEN at row " + a.first_bad), table(["when", "actor", "action", "detail"], a.rows.slice().reverse().map((r) => ({cells: [when(r.ts), r.actor, r.action, JSON.stringify(r.detail)]})))], "wide")];
 }
 const VIEWS = {overview, jobs: jobsView, agents: agentsView, schedules: schedulesView, workers: workersView, billing: billingView, secrets: secretsView, team: teamView, keys: keysView, security: securityView, audit: auditView};
-async function show() {
-  if (!S.me) { v.replaceChildren(...loginView()); return; }
+// A re-render builds new form fields. Keep what the user has typed (marked dirty by the listeners below) for the same tab, project, job and panel.
+const typing = () => document.activeElement.matches("input,textarea,select");
+function fields() {
+  return [...v.querySelectorAll("section.panel")].flatMap((p) => [...p.querySelectorAll("input,textarea,select")].map((i, n) => [`${v.dataset.at}|${p.querySelector("h2").textContent}|${n}`, i]));
+}
+for (const kind of ["input", "change"]) v.addEventListener(kind, (e) => { e.target.dataset.dirty = "1"; });
+let renderSeq = 0;
+function render(nodes, at) {
+  const drafts = new Map(fields().filter(([, i]) => i.dataset.dirty).map(([k, i]) => [k, i.type === "checkbox" ? i.checked : i.value]));
+  v.dataset.at = at; v.replaceChildren(...nodes);
+  for (const [k, i] of fields()) if (drafts.has(k)) { if (i.type === "checkbox") i.checked = drafts.get(k); else i.value = drafts.get(k); i.dataset.dirty = "1"; }
+}
+async function show(auto) {
+  const seq = ++renderSeq;          // only the newest render may paint: a slow one for a tab the user already left is dropped
+  if (!S.me) { v.dataset.at = ""; v.replaceChildren(...loginView()); return; }
   if (S.me.role === "enrol") { S.tab = "security"; }
-  try { v.replaceChildren(...(await VIEWS[S.tab]())); } catch (e) { if (S.me) v.replaceChildren(panel("Houston, we have a problem", el("div", {class: "bubble bad"}, e.message), "wide pink")); }
+  let nodes;
+  try { nodes = await VIEWS[S.tab](); } catch (e) { if (!S.me) return; nodes = [panel("Houston, we have a problem", el("div", {class: "bubble bad"}, e.message), "wide pink")]; }
+  if (seq !== renderSeq || !S.me || (auto && typing())) return;
+  render(nodes, `${S.tab}|${S.proj}|${S.job}`);
 }
 $("#out").addEventListener("click", async () => { try { if (S.me && S.me.user) await api("POST", "/v1/auth/logout", {}); } catch (_) {} signOut(); });
-setInterval(() => { if (S.me && ["overview", "jobs", "workers"].includes(S.tab) && !document.hidden && !document.activeElement.matches("input,textarea,select")) show(); }, 5000);
+setInterval(() => { if (S.me && ["overview", "jobs", "workers"].includes(S.tab) && !document.hidden && !typing()) show(true); }, 5000);
 function readLink() {
   const m = /^#\/(accept|reset)\?token=([A-Za-z0-9_\-]{10,120})$/.exec(location.hash || "");
   if (m) { S.link = {kind: m[1], token: m[2]}; history.replaceState(null, "", location.pathname); }          // the one-time token never stays in the address bar / history
