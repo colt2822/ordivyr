@@ -189,6 +189,8 @@ class ToolBox:
         """Run one tool. Results over MAX_RESULT keep head and tail; the whole output is saved task-locally as spill:N (read_file can page it)."""
         sc = getattr(self, "scope", None)
         if sc and not SC.allowed(sc, name): return f"ERROR: tool '{name}' is outside the '{sc}' scope"          # harness-enforced least privilege
+        gate = getattr(self, "gate", None); refused = gate(name, args) if gate else None          # owner approval: may raise to park the job
+        if refused: return refused
         out = self._call(name, args)
         return out if name == "read_file" else FT.retain(self, out, MAX_RESULT)
 
