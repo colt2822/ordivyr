@@ -210,7 +210,7 @@ class ToolBox:
                 p = self._path(args.get("path"), must_exist=False); c = str(args.get("content", ""))
                 if len(c) > 400_000: raise ToolError("file too large")
                 if p.name == ".git" or ".git" in p.relative_to(self.root).parts: raise ToolError("not allowed")
-                p.parent.mkdir(parents=True, exist_ok=True); FT.atomic_write(p, c); return f"wrote {len(c)} characters to {args.get('path')}"
+                p.parent.mkdir(parents=True, exist_ok=True); FT.atomic_write(p, c); return f"wrote {len(c)} characters to {args.get('path')}" + FT.syntax_note(str(args.get("path")), c)
             if name == "fetch_url":
                 if not self.web: raise ToolError("not allowed: this agent has no web permission")
                 return fetch_url(str(args.get("url", "")))

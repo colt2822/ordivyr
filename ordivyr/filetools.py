@@ -3,7 +3,7 @@
 Every function takes the ToolBox (for its confined `_path`, `root` and spill dir) and raises ToolError-compatible `ValueError`s that the box turns into `ERROR: ...` results.
 Nothing here follows symlinks out of the working folder and nothing writes without the box's write grant (checked by the caller)."""
 from __future__ import annotations
-import difflib, os, re, tempfile, time
+import difflib, json, os, re, tempfile, time, warnings
 from pathlib import Path
 
 READ_DEFAULT_LINES = 400
@@ -120,7 +120,26 @@ def edit_file(box, args):
         if crlf: res = res.replace("\n", "\r\n")
     if len(res) > 2_000_000: raise FileToolError("result too large")
     atomic_write(p, res)
-    return f"edited {path} at line {line} ({how})"
+    return f"edited {path} at line {line} ({how})" + syntax_note(str(path), res)
+
+
+def syntax_note(path, text):
+    """-> '' or a warning to append to a write/edit result when a .py/.json file does not parse, so the model can fix it instead of reporting success.
+    compile() and json.loads() only parse: nothing from the file is executed."""
+    try:
+        if path.endswith(".py"):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore"); compile(text, path, "exec")
+        elif path.endswith(".json"): json.loads(text)
+        return ""
+    except (SyntaxError, ValueError) as e:
+        why = f"line {e.lineno}: {e.msg}" if getattr(e, "msg", None) else str(e)[:200]
+    except (RecursionError, MemoryError): return ""
+    lines = [x for x in text.split("\n") if x.strip()]; hint = ""
+    if lines and all(re.match(r"\s*\d+(\t| )", x) for x in lines): hint = " The content starts every line with a line number: remove the numbers that read_file added."
+    elif "\\n" in text and len(lines) <= 1: hint = " The content has the two characters \\n where real line breaks belong."
+    elif lines and lines[0][:1] in (" ", "\t") and path.endswith(".py"): hint = " The first line is indented: top-level code must start in column 1."
+    return f"\nWARNING: {path} does not parse ({why}).{hint} Write the corrected file before you say you are done."
 
 
 def atomic_write(p: Path, text: str):
