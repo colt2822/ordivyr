@@ -112,6 +112,6 @@ def board_handler(ctx):
     g = G.for_ctx(ctx, job)
     try: r, tests = execute_job(job, wd, Gateway(home), on_step, BoardTools(ctx, job), validate, lambda n, ok, d: ctx.store.add_evidence(ctx.tid, ctx.fence, n, ok, d), t0, gate=g.check if g else None)
     except GatewayError as e: raise map_gateway_error(e.code, e, e.retryable)
-    ctx.check(); ctx.write({"op": "checkpoint", "phase": "generated", "data": {"stop": r["stop"], "turns": r["usage"]["turns"]}}, {"op": "begin", "phase": "validating"})
+    ctx.check(); ctx.write({"op": "checkpoint", "phase": "generated", "data": {"stop": r["stop"], "turns": r["usage"]["turns"], **({"decided": g.decided} if g else {})}}, {"op": "begin", "phase": "validating"})
     if tests is False: raise W.ValidationFailed("validation_failed: " + "; ".join(e["name"] for e in r["evidence"] if not e["ok"]))
     return r, None

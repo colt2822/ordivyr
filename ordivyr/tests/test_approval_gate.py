@@ -6,11 +6,12 @@ from ordivyr.board.errors import Invalid, Unavailable
 
 A = ("tool", "write_file", {"path": "a.txt", "content": "A"})
 B = ("tool", "write_file", {"path": "b.txt", "content": "B"})
+C = ("tool", "write_file", {"path": "c.txt", "content": "C"})
 
 
 @pytest.fixture
 def w(tmp_path, monkeypatch):
-    x = World(tmp_path, {"one": [A, ("say", "end")], "two": [A, B, ("say", "end")]}, monkeypatch); yield x; x.close()
+    x = World(tmp_path, {"one": [A, ("say", "end")], "two": [A, B, ("say", "end")], "three": [A, B, C, ("say", "end")]}, monkeypatch); yield x; x.close()
 
 
 @pytest.fixture(params=["inprocess", "sandbox"])
@@ -58,6 +59,23 @@ def test_two_distinct_calls_need_exactly_two_approvals(ready):
     w.board.approve_job(adm, "p1", j, "retry"); v = w.done(adm, "p1", j)
     assert v["status"] == "completed", v
     assert files(w) == ["a.txt", "b.txt"]
+
+
+def test_three_gated_calls_finish_even_past_the_attempt_budget(ready):
+    w, adm = ready; j = start(w, adm, "three")
+    for name in ("a.txt", "b.txt", "c.txt"):
+        wait_for(lambda: (lambda v: v["status"] == "held" and name in v.get("error", ""))(w.board.get_job(adm, "p1", j)), 30, what=name); w.board.approve_job(adm, "p1", j, "retry")
+    v = w.done(adm, "p1", j)
+    assert v["status"] == "completed" and v["attempt"] == 4 and files(w) == ["a.txt", "b.txt", "c.txt"], v
+
+
+def test_approval_survives_a_validation_retry(w):
+    adm = w.org("acme"); w.agent(adm, "p1", "ag", permissions={"write": True, "approve": ["write_file"]})
+    r = w.board.register_worker(adm, "ordivyr", RA.capabilities(2, ("stub",))); w.worker(r["token"], "cust")
+    j = w.board.submit_job(adm, "p1", "go [[one]]", agent_id="ag", workspace="ws1", validators=[{"name": "no", "cmd": ["false"]}])["job_id"]
+    assert w.done(adm, "p1", j)["status"] == "held"; w.board.approve_job(adm, "p1", j, "retry")
+    v = wait_for(lambda: (lambda v: v if v["status"] == "failed" or (v["status"] == "held" and v["attempt"] > 1) else None)(w.board.get_job(adm, "p1", j)), 30)
+    assert v["status"] == "failed" and "validation" in v["error"] and v["attempt"] == 3, v
 
 
 def test_workers_without_the_gate_can_neither_admit_nor_claim_gated_jobs(w):
