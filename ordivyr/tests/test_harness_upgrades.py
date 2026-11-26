@@ -153,3 +153,22 @@ def test_loop_stops_on_repeated_failures_to_one_path(tmp_path):
     box = AL.ToolBox(tmp_path, write=True, web=False, ask=False)
     text, tk, used, steps, stop = AL.run("openai", "http://127.0.0.1:1", "", "m", "s", "p", box, http=_scripted(calls), max_steps=20)
     assert stop == "repeat_failure" and "nope.txt" in text and "varying arguments" in text
+
+
+def test_server_retry_after_header_reaches_the_backoff_and_is_capped(monkeypatch):
+    import json, threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from ordivyr import providers as PV
+    plan = [(503, "3"), (529, "900"), (200, None)]
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            st, ra = plan.pop(0); out = json.dumps({"data": [{"id": "m"}]}).encode(); self.send_response(st)
+            if ra: self.send_header("Retry-After", ra)
+            self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    slept = []; monkeypatch.setattr(PV, "_sleep", slept.append)
+    try: assert PV.list_models("openai", f"http://127.0.0.1:{srv.server_address[1]}/v1", "") == ["m"]
+    finally: srv.shutdown(); srv.server_close()
+    assert slept == [3.0, PV.BACKOFF_CAP]
+    assert not hasattr(PV._with_retry_after(b"x", "Wed, 21 Oct 2026 07:28:00 GMT"), "retry_after") and not hasattr(PV._with_retry_after(b"x", "nan"), "retry_after")

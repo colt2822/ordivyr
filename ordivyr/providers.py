@@ -49,12 +49,24 @@ def check_base(base_url: str) -> str:
 _TL = threading.local()          # one keep-alive connection per (thread, scheme, host, port): no TCP/TLS handshake on every step of a tool loop
 
 
+class _Body(bytes):
+    """Response bytes that also carry the server's Retry-After (seconds), so the (status, body) shape of the HTTP helpers does not change."""
+    retry_after = None
+
+
+def _with_retry_after(raw, value):
+    try: secs = float(value)
+    except (TypeError, ValueError): return raw            # absent, or the HTTP-date form: use our own backoff
+    if not 0 <= secs < float("inf"): return raw
+    b = _Body(raw); b.retry_after = secs; return b
+
+
 def _slow_path(method, url, headers, body, timeout):
     """urllib: proxies, redirects, anything the pooled client does not handle."""
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+    except urllib.error.HTTPError as e: return e.code, _with_retry_after(e.read(), e.headers.get("Retry-After") if e.headers else None)
     except (urllib.error.URLError, TimeoutError, OSError) as e: raise ProviderError(f"cannot reach the provider: {getattr(e, 'reason', e)}")
 
 
@@ -84,7 +96,7 @@ def _urlopen(method, url, headers, body, timeout):
             c.close(); pool.pop(key, None); raise ProviderError(f"cannot reach the provider: {e}")
         if r.will_close: c.close(); pool.pop(key, None)
         if 300 <= st < 400: return _slow_path(method, url, headers, body, timeout)   # the pooled client does not follow redirects
-        return st, data
+        return st, (_with_retry_after(data, r.getheader("Retry-After")) if st >= 400 else data)
 
 
 RETRY_STATUS = (503, 529); RETRIES = 2; BACKOFF_BASE = 0.5; BACKOFF_CAP = 8.0      # 429 is NOT retried here: an account pool fails over to the next account immediately
@@ -102,7 +114,7 @@ def _call(http, method, url, headers, payload, timeout):
     for attempt in range(RETRIES + 1):
         st, raw = (http or _urlopen)(method, url, headers, body, timeout)
         if st not in RETRY_STATUS or attempt == RETRIES: break
-        _sleep(backoff_delay(attempt))                          # 429/503/529: transient, same request, same task (no new fence, no lost step state)
+        _sleep(backoff_delay(attempt, getattr(raw, "retry_after", None)))          # 503/529: transient, same request, same task (no new fence, no lost step state)
     try: j = json.loads(raw or b"{}")
     except ValueError: j = {}
     if st in (401, 403): raise ProviderError("the provider rejected the API key")
