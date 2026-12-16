@@ -1,5 +1,5 @@
 #tower{display:flex;min-height:500px;height:calc(100vh - 245px);gap:14px}
-#tower #stage{position:relative;flex:1;min-width:0}
+#tower #towerStage{position:relative;flex:1;min-width:0}
 #tower button{cursor:pointer}
 #tower #spine{width:292px;flex:none;background:#0d0d0d;border-right:1px solid #222;overflow-y:auto;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#bbb}
 #tower #spine.collapsed{width:30px;overflow:hidden}
@@ -118,6 +118,10 @@
 @media(max-width:800px){
   #tower{flex-direction:column;height:auto}
   #tower #spine{width:100%;max-height:280px}
-  #tower #stage{min-height:520px}
+  #tower #towerStage{min-height:520px}
   #tower #reviewView .grid2{grid-template-columns:1fr}
 }
+
+main:has(> #tower){position:relative}
+main > #tower[hidden]{display:none}
+main > #tower{position:absolute;inset:0;z-index:40;height:auto;min-height:0;overflow:auto;background:#10121a;color:#f4f2ff;padding:10px;--bg:#090a0d;--bg2:#10121a;--ink:#f4f2ff;--muted:#b9bce0;--edge:#f4f2ff;--star:#ffe02b;--cyan:#55d6f2;--violet:#8b5cf6}

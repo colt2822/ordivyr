@@ -132,15 +132,19 @@ def test_postgres_backup_restore_drill(w, tmp_path, monkeypatch):
     finally: c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'); c.close()
 
 
-def test_dashboard_assets_are_served_and_csp_clean(w):
+def test_board_assets_are_served_and_csp_clean(w):
     import re
     srv = serve(w.board); url = f"http://127.0.0.1:{srv.server_address[1]}"
     try:
-        for path, ctype in (("/", "text/html"), ("/dashboard.js", "javascript"), ("/dashboard.css", "text/css"), ("/mark.svg", "image/svg+xml")):
+        for path, ctype in (("/", "application/json"), ("/visual.js", "javascript"), ("/tower.js", "javascript"), ("/tower.css", "text/css"), ("/mark.svg", "image/svg+xml")):
             s, raw, h = call(url, "GET", path); assert s == 200 and ctype in h["Content-Type"] and "default-src 'none'" in h["Content-Security-Policy"], path
     finally: srv.shutdown()
-    st = Path(__file__).resolve().parents[1] / "board" / "static"; html = (st / "index.html").read_text(); js = (st / "dashboard.js").read_text(); css = (st / "dashboard.css").read_text()
-    assert not re.search(r"<script(?![^>]*\bsrc=)", html) and not re.search(r"\sstyle=", html) and not re.search(r"\son\w+=", html)         # CSP: no inline script/style/handlers
-    assert "innerHTML" not in js and "outerHTML" not in js and "insertAdjacentHTML" not in js and "document.write" not in js and "eval(" not in js and ".style." not in js
-    assert "localStorage" not in js and "sessionStorage" not in js                                                                       # the session token lives in memory only
-    assert "@import" not in css and "url(http" not in css and "@font-face" not in css                                                     # no external fetches (CSP blocks them anyway)
+    st = Path(__file__).resolve().parents[1] / "board" / "static"
+    assert not (st / "index.html").exists()
+    for name in ("visual.js", "tower.js"):
+        js = (st / name).read_text()
+        for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", ".style."):
+            assert unsafe not in js
+        assert not re.search(r"\b(?:local|session)Storage\.setItem\([^)]*(?:token|key|csrf)", js, re.I)
+    css = (st / "tower.css").read_text()
+    assert "@import" not in css and "url(http" not in css and "@font-face" not in css

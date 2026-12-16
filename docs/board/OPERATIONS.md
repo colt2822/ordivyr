@@ -97,11 +97,21 @@ python scripts/security_probe.py VENV/bin WORKDIR        # adversarial API probe
 
 ## Tower in the personal Board
 
-Start the usual personal Board on loopback and sign in with its local owner
-key from `admin.token`. Open **Tower** next to Overview. It uses the same
-Board listener and the local main project. Other keys cannot access the
-machine's rooms. Treat the owner key like local machine access. Run AGY
-only while attending the session. It runs a local process in the room.
+Open the existing desktop Board. The drawing stays visible until you
+select **Tower** next to **Tidy**. Choose **Back to Board** or press Escape
+to return to your drawing. The desktop supplies its owner credential.
+Keep that credential private. Use Run AGY only while attending the session.
+It runs a local process in the room.
+
+To rebuild from the original installation, use
+`python scripts/build_visual_board.py ORIGINAL_CLOUD_ROOM OUTPUT`.
+Use an untouched backup of the supported desktop package as the input.
+With the service stopped, back up the current package and data, then copy
+the contents of OUTPUT over the existing package. Retain the desktop's
+original state directory and service options. Restart the service and
+check that the same rooms and connections appear. Run the expression in
+`scripts/visual_smoke.js` in the signed-in desktop developer console to
+check Tower and return to the same drawing.
 
 First access seeds seven rooms under `<Board home>/tower`. To use an existing
 Tower root, set `ORDIVYR_TOWER_ROOT` to its absolute directory before starting
@@ -114,8 +124,8 @@ Flows uses the bundled Rust source. From the repository root run
 `cargo test --locked -p tower-flow` and
 `cargo build --release --locked -p tower-flow`. For an installed wheel,
 place `target/release/tower-flowd` beside the virtual environment's Python
-or set `ORDIVYR_TOWER_FLOW_BIN` to the binary's absolute path. Board starts
-the helper over standard input and output when Flows opens. Without the
+or set `ORDIVYR_TOWER_FLOW_BIN` to the binary's absolute path. The desktop starts
+the helper over standard input and output with Board. Without the
 helper, rooms and review remain available. The two templates start disabled.
 Run `python -m pytest -q ordivyr/tests/test_tower*.py` after building to
 include the workflow execution and event stream test.

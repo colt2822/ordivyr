@@ -77,26 +77,40 @@ def test_bootstrap_rejects_unsafe_model_urls_and_capacity(tmp_path):
         initialize(tmp_path, 'model', 'http://127.0.0.1:9000/v1', slots=3)
 
 
-def test_dashboard_output_refresh_advances_past_first_page():
+def test_visual_board_toggle_returns_to_existing_drawing():
     import shutil
     import subprocess
-    node = shutil.which('node')
-    if not node: pytest.skip('Node is needed for dashboard behavior check')
-    source = (Path(__file__).parents[1] / 'board/static/dashboard.js').read_text()
-    helper = source.split('async function jobOutputs(', 1)[1].split('async function jobDetail()', 1)[0]
-    script = '''const assert=require('node:assert/strict');
-const S={me:{org:'local'}};const rows=Array.from({length:1205},(_,i)=>({id:i+1,output:String(i+1)}));
-async function api(method,path){const q=new URL('http://local'+path).searchParams;
-const batch=rows.filter(r=>r.id>Number(q.get('after'))).slice(0,Number(q.get('limit')));
-return {outputs:batch,next_after:batch.length?batch.at(-1).id:null};}
-async function jobOutputs(''' + helper + '''
-(async()=>{let result=await jobOutputs('main','j-one');assert.equal(result.after,1000);
-result=await jobOutputs('main','j-one');assert.equal(result.after,1205);
-assert.equal(result.outputs.length,200);assert.equal(result.outputs.at(-1).output,'1205');
-await jobOutputs('main','j-one');assert.equal(result.outputs.length,200);})().catch(e=>{console.error(e);process.exit(1)});
-'''
-    result = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stderr
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is needed for the Board interaction test")
+    source = (Path(__file__).parents[1] / "board/static/visual.js").read_text()
+    script = """
+const assert = require('node:assert/strict');
+const S = {csrf: "test"};
+let button, overlay, mounted = 0, closed = 0;
+const main = {appendChild(el) {overlay = el}};
+const document = {
+    getElementById: id => id === "tidy" && {after(el) {button = el}},
+    querySelector: selector => selector === "main" ? main : null,
+    createElement: () => ({setAttribute() {}, replaceChildren() {}, addEventListener(k,fn) {this[k]=fn}}),
+    addEventListener(k,fn) {this[k]=fn}
+};
+function mountTower(root) {assert.equal(root, overlay); mounted++; return () => closed++;}
+""" + source + """
+assert.equal(overlay.hidden, true);
+assert.equal(mounted, 0);
+button.click();
+assert.equal(overlay.hidden, false);
+assert.equal(mounted, 1);
+button.click();
+assert.equal(overlay.hidden, true);
+assert.equal(closed, 1);
+button.click();
+document.keydown({key: "Escape", stopPropagation() {}});
+assert.equal(overlay.hidden, true);
+assert.equal(closed, 2);
+"""
+    subprocess.run([node, "-e", script], check=True, timeout=10)
 
 
 def test_personal_adapter_requires_current_attempt_approval(tmp_path, monkeypatch):

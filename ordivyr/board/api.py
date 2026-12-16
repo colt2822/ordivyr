@@ -286,9 +286,12 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
         def _run2(self, method):
             try:
                 u = urlparse(self.path); path = u.path.rstrip("/") or "/"; ip = self.client_address[0]
-                if method == "GET" and path in ("/", "/dashboard.js", "/dashboard.css", "/tower.js", "/tower.css", "/mark.svg", "/brand.png"):
-                    f = {"/": ("index.html", "text/html; charset=utf-8"), "/dashboard.js": ("dashboard.js", "application/javascript"), "/dashboard.css": ("dashboard.css", "text/css"), "/tower.js": ("tower.js", "application/javascript"), "/tower.css": ("tower.css", "text/css"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/brand.png": ("brand.png", "image/png")}[path]
-                    return self._send(200, (STATIC / f[0]).read_bytes(), f[1])
+                if method == "GET" and path == "/":
+                    return self._send(200, {"service": "ORDIVYR Board API", "health": "/healthz"})
+                assets = {"/tower.js": "application/javascript", "/tower.css": "text/css",
+                          "/visual.js": "application/javascript", "/mark.svg": "image/svg+xml", "/brand.png": "image/png"}
+                if method == "GET" and path in assets:
+                    return self._send(200, (STATIC / path[1:]).read_bytes(), assets[path])
                 if path == "/healthz": return self._send(200, {"ok": True})
                 if method == "GET" and path == "/metrics":
                     pp = b.principal(self.headers.get("Authorization", "")[7:]); 

@@ -11,7 +11,17 @@
 * **Plugins**: MCP, A2A, n8n, LangGraph, Hermes/OpenClaw/Claude-style skills, OpenCode configs, native extensions - with permissions, sandboxing and audit. See `ordivyr/docs/PLUGINS.md`.
 * **Bridges**: DREX (bounded-decision model, off until you configure it) and JEV Fleet Command (task/approval register).
 
-## Quickstart: Board (dashboard)
+## Visual Board
+
+The desktop opens your saved agent drawing. Choose **Tower** beside **Tidy**
+to open the rooms and **Back to Board** to return to your drawing.
+The Tower overlay requires the existing visual desktop runtime. To stage
+the integration in a new output directory, run
+`python scripts/build_visual_board.py PATH_TO_INSTALLED_CLOUD_ROOM OUTPUT`.
+The builder checks the runtime version before preparing the overlay.
+It does not modify the runtime or any saved rooms.
+
+## Quickstart for the Board API
 
 You need Python >= 3.11 on Linux and an OpenAI-compatible model server (llama.cpp, Ollama, LM Studio, ...).
 
@@ -21,10 +31,8 @@ ordivyr-board init --home ~/my-board --model <model-name> --base-url http://127.
 ordivyr-board up --home ~/my-board
 ```
 
-Open http://127.0.0.1:8870, choose "Or paste an API key" and paste the contents of `~/my-board/admin.token`.
-Launch a job from the **Jobs** tab. Give it a **Workspace folder** name to keep its files in
-`~/my-board/ws/board/local/main/<name>/` (jobs sharing a name see the same files; copy your project there first to work on it).
-Without a name each attempt gets a throwaway folder under `~/my-board/ws/`.
+The API listens on loopback port 8870. Check readiness with
+`curl http://127.0.0.1:8870/readyz`. Keep the key in `~/my-board/admin.token` private.
 `ordivyr-board doctor --home ~/my-board` checks the install. A paid remote endpoint also needs
 `--key-file`, `--authorize-daily-usd` and `--authorize-total-usd` on `init`; see `docs/board/OPERATIONS.md`.
 

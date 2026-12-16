@@ -1,0 +1,40 @@
+--- server.py
++++ server.py
+@@ -16,0 +17,2 @@
++from .tower.flow_api import FlowAPI, PREFIX as FLOW_PREFIX
++
+@@ -31,0 +34,5 @@
++        from .tower.api import TowerAPI, default_root, seed_starter
++        _troot = default_root(self.settings.home)
++        registry_ok = seed_starter(_troot, Path(__file__).resolve().parent / "tower")
++        self.tower = TowerAPI(_troot)
++        self.flow = FlowAPI(self.tower, registry_ok)
+@@ -557,0 +565,2 @@
++                if p.startswith(FLOW_PREFIX): return app.flow.serve(self, "GET")
++                if p == "/api/tower" or p.startswith(("/api/tower/", "/api/rooms/")): return self._send(*app.tower.handle("GET", p))
+@@ -628,0 +638,4 @@
++            if p.startswith(FLOW_PREFIX):
++                if not secrets.compare_digest(self.headers.get("X-CSRF-Token", ""), app.csrf):
++                    return self._send(403, {"code": "bad_csrf", "error": "bad csrf token"})
++                return app.flow.serve(self, "POST")
+@@ -631 +644 @@
+-                if n > 4_000_000: return self._send(413, {"error": "too large"})
++                if not 0 <= n <= 4_000_000: return self._send(413, {"error": "too large"})
+@@ -646,0 +660,4 @@
++                if p.startswith(("/api/tower/", "/api/rooms/", "/api/chutes/")):
++                    body = json.loads(raw or b"{}")
++                    if not isinstance(body, dict): raise ValueError("JSON object required")
++                    return self._send(*app.tower.handle("POST", p, body))
+@@ -671,0 +689,9 @@
++            if p.startswith("/api/rooms/") and p.endswith("/board"):
++                try:
++                    if not secrets.compare_digest(self.headers.get("X-CSRF-Token", ""), app.csrf): return self._send(403, {"error": "bad csrf token"})
++                    n = int(self.headers.get("Content-Length", "0"))
++                    if not 0 <= n <= 4_000_000: return self._send(413, {"error": "too large"})
++                    body = json.loads(self.rfile.read(n) if n else b"{}")
++                    if not isinstance(body, dict): raise ValueError("JSON object required")
++                    return self._send(*app.tower.handle("PUT", p, body))
++                except (ValueError, json.JSONDecodeError) as e: return self._send(400, {"error": str(e)})
+@@ -757,0 +784,2 @@
++        app.flow.close()
++        srv.server_close()

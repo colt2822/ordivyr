@@ -2,7 +2,7 @@
 function mountTower(root, token, notify) {
   const $ = selector => root.querySelector(selector);
   const lifetime = new AbortController();
-  const auth = { Authorization: 'Bearer ' + token, 'X-Board-Tower': '1' };
+  const auth = token === null ? { 'X-CSRF-Token': S.csrf } : { Authorization: 'Bearer ' + token, 'X-Board-Tower': '1' };
   const svgNS = 'http://www.w3.org/2000/svg';
   function h(tag, attrs = {}, ...kids) {
     const node = tag === 'svg' ? document.createElementNS(svgNS, tag) : document.createElement(tag);
@@ -111,7 +111,7 @@ function mountTower(root, token, notify) {
   // ---- Today: one priority draft, its evidence, exact before/after, destination, cost, one decision. Hold is the default.
   function buildReview() {
     if ($('#reviewView')) return;
-    $('#stage').append(h('section', { id: 'reviewView', hidden: true, 'aria-label': 'Today review' }));
+    $('#towerStage').append(h('section', { id: 'reviewView', hidden: true, 'aria-label': 'Today review' }));
   }
   function closeReview() { const v = $('#reviewView'); if (v) v.hidden = true; }
   async function openReview(filter) {
@@ -242,7 +242,7 @@ function mountTower(root, token, notify) {
       h('div', { id: 'rvWrap' }, h('svg', { id: 'rvInk', 'aria-label': 'Room drawing' }), h('div', { id: 'rvNotes' })),
       h('div', { id: 'rvFlow', hidden: true }),
       h('pre', { id: 'rvOut', hidden: true }));
-    $('#stage').append(rv);
+    $('#towerStage').append(rv);
     const close = () => {
       roomRequest?.abort();
       stopFlow();
@@ -699,7 +699,7 @@ function mountTower(root, token, notify) {
   }
 
   const spine = h('nav', { id: 'spine', 'aria-label': 'Tower rooms' });
-  root.append(spine, h('div', { id: 'stage' }, h('p', {class: 'muted', text: 'Choose a room or open Today.'})));
+  root.append(spine, h('div', { id: 'towerStage' }, h('p', {class: 'muted', text: 'Choose a room or open Today.'})));
   const flush = () => {
     if (!T.saveT || !T.room || !T.board) return;
     clearTimeout(T.saveT);

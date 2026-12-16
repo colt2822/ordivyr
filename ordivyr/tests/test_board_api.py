@@ -53,8 +53,8 @@ def test_auth_failures_rate_limit_and_hygiene(w):
     codes = [call(w, "GET", "/v1/me", t)[0] for t in ("", "garbage", "ordb_" + "x" * 40, "Bearer", "x")]; assert codes[:4] == [401] * 4 and 429 in codes       # 4 failures allowed per window, then throttled
     s, r, h = call(w, "GET", "/v1/me", ka); assert s == 200 and r["org"] == "acme" and h["Cache-Control"] == "no-store" and h["X-Content-Type-Options"] == "nosniff"
     with urllib.request.urlopen(w.api + "/", timeout=5) as r: page = r.read().decode(); csp = r.headers["Content-Security-Policy"]
-    assert "ORDIVYR Board" in page and "script-src 'self'" in csp and "unsafe-inline" not in csp and "<script>" not in page.replace('<script src="/dashboard.js"></script>', "")
-    js = urllib.request.urlopen(w.api + "/dashboard.js", timeout=5).read().decode(); assert "innerHTML" not in js and "eval(" not in js                       # API data is only ever inserted as text
+    assert json.loads(page)["service"] == "ORDIVYR Board API" and "script-src 'self'" in csp and "unsafe-inline" not in csp and "<script>" not in page
+    js = urllib.request.urlopen(w.api + "/visual.js", timeout=5).read().decode(); assert "innerHTML" not in js and "eval(" not in js                       # API data is only ever inserted as text
     assert call(w, "GET", "/v1/nope", ka)[0] == 404
 
 
