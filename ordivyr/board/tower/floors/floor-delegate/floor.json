@@ -1,0 +1,41 @@
+{
+  "id": "floor-delegate",
+  "name": "Delegate Rooms",
+  "rooms": [
+    "delegates"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "model-candidate",
+        "direction": "up",
+        "target": "",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "delegation-verdict",
+        "direction": "down",
+        "target": "floor-foundry/foundry",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ]
+  }
+}

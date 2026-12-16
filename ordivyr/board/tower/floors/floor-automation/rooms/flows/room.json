@@ -1,0 +1,6 @@
+{
+  "id": "flows",
+  "name": "Flows",
+  "tier": "local",
+  "purpose": "Manage automation workflows and inspect execution history."
+}

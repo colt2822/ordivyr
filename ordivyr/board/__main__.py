@@ -105,7 +105,7 @@ def main(argv=None):
     admin_key = Path(a.home).expanduser() / "admin.token"
     if admin_key.is_file(): print(f"Board is ready. Open {scheme}://{a.host}:{srv.server_address[1]} and sign in with 'Or paste an API key' using the key in {admin_key}", file=sys.stderr, flush=True)
     print(json.dumps({"api": f"{scheme}://{a.host}:{srv.server_address[1]}", "lease_api": f"{scheme}://{a.host}:{coord.port}", "platform_token_file": str(Path(a.home) / "platform.token"), "first_start": bool(first)}), flush=True)
-    signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set()); stop.wait(); board.stop_loop(); board.fleet_shutdown(); srv.shutdown(); coord.stop(); return 0
+    signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set()); stop.wait(); board.stop_loop(); board.fleet_shutdown(); srv.shutdown(); srv.server_close(); coord.stop(); return 0
 
 
 if __name__ == "__main__": sys.exit(main())

@@ -1,0 +1,43 @@
+{
+  "id": "floor-outreach",
+  "name": "Outreach",
+  "rooms": [
+    "desk"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "product",
+        "direction": "up",
+        "target": "",
+        "schema": {
+          "title": "string"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "market-feedback",
+        "direction": "down",
+        "target": "floor-factory/line",
+        "schema": {
+          "note": "string"
+        }
+      },
+      {
+        "id": "content-brief",
+        "direction": "up",
+        "target": "floor-youtube/media-fleet",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ]
+  }
+}

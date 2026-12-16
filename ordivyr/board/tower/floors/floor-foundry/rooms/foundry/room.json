@@ -1,0 +1,6 @@
+{
+  "id": "foundry",
+  "name": "Foundry",
+  "tier": "local",
+  "purpose": "Stub-mode model foundry: records a training plan from a corpus reference. No training runs, GPU use or weights."
+}

@@ -1,0 +1,6 @@
+{
+  "id": "line",
+  "name": "Line",
+  "tier": "hybrid",
+  "purpose": "Factory production line that builds specs from R&D locally first and escalates to cloud only when local capacity is insufficient."
+}

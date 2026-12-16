@@ -31,6 +31,8 @@ def _n(conv, x, default):
 
 
 def make_handler(board: Board, limits=None, tls=False, access_log=None):
+    from .tower.http import TowerRoutes
+    routes = TowerRoutes(board)
     streams = {}; streams_lock = threading.Lock(); MAX_STREAMS = 4
     lim = Limiter(); L = {"login": (20, 60), "auth_fail": (30, 60), "hook": (120, 60), "api": (600, 60), **(limits or {})}
     R = []
@@ -227,6 +229,7 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
     def _au(p, m, body, q): return b.audit_export(p, _n(int, (q.get("after") or [0])[0], 0), _n(int, (q.get("limit") or [1000])[0], 1000))
 
     class H(BaseHTTPRequestHandler):
+        tower_routes = routes
         server_version = "ORDIVYR-Board"; sys_version = ""; protocol_version = "HTTP/1.1"; timeout = 60          # a stalled client cannot pin a thread forever
         def log_message(self, *a): pass
         def _send(self, code, obj, ctype="application/json", extra=None):
@@ -258,11 +261,11 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
                 except BoardError as e: emit("error", {"code": e.code, "message": str(e)})
             finally:
                 with streams_lock: streams[p.kid] = max(0, streams.get(p.kid, 1) - 1)
-        def _body(self):
+        def _body(self, limit=262_144):
             cl = (self.headers.get("Content-Length") or "0").strip()
             if not cl.isdigit(): self.close_connection = True; raise Invalid("bad Content-Length")           # int() on junk was a 500; a negative length read until EOF
             n = int(cl)
-            if n > 262_144: self.close_connection = True; raise Invalid("body too large")
+            if n > limit: self.close_connection = True; raise Invalid("body too large")
             raw = self.rfile.read(n) if n else b""
             if not raw: return {}
             try: j = json.loads(raw)
@@ -283,8 +286,8 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
         def _run2(self, method):
             try:
                 u = urlparse(self.path); path = u.path.rstrip("/") or "/"; ip = self.client_address[0]
-                if method == "GET" and path in ("/", "/dashboard.js", "/dashboard.css", "/mark.svg", "/brand.png"):
-                    f = {"/": ("index.html", "text/html; charset=utf-8"), "/dashboard.js": ("dashboard.js", "application/javascript"), "/dashboard.css": ("dashboard.css", "text/css"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/brand.png": ("brand.png", "image/png")}[path]
+                if method == "GET" and path in ("/", "/dashboard.js", "/dashboard.css", "/tower.js", "/tower.css", "/mark.svg", "/brand.png"):
+                    f = {"/": ("index.html", "text/html; charset=utf-8"), "/dashboard.js": ("dashboard.js", "application/javascript"), "/dashboard.css": ("dashboard.css", "text/css"), "/tower.js": ("tower.js", "application/javascript"), "/tower.css": ("tower.css", "text/css"), "/mark.svg": ("mark.svg", "image/svg+xml"), "/brand.png": ("brand.png", "image/png")}[path]
                     return self._send(200, (STATIC / f[0]).read_bytes(), f[1])
                 if path == "/healthz": return self._send(200, {"ok": True})
                 if method == "GET" and path == "/metrics":
@@ -292,7 +295,11 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
                     if pp is None or pp.role != "platform": return self._send(401, {"error": {"code": "unauthorized", "message": "metrics need the platform key"}})
                     return self._send(200, b.metrics_text().encode(), "text/plain; version=0.0.4")
                 if path == "/readyz": return self._send(200, {"ok": True, "killed": b.killed})
-                body = self._body() if method in ("POST", "PUT", "DELETE") else {}
+                tower_request = (u.path.startswith("/api/v1/tower/") or path == "/api/tower"
+                                 or path.startswith(("/api/tower/", "/api/rooms/", "/api/chutes/")))
+                if tower_request and method != "GET":
+                    self.close_connection = True  # Authorization precedes the Tower body read.
+                body = self._body() if not tower_request and method in ("POST", "PUT", "DELETE") else {}
                 m = re.fullmatch(r"/v1/hooks/([^/]+)/([^/]+)", path)
                 if m and method == "POST":
                     if not lim.allow(("hook", ip), *L["hook"]): return self._send(429, {"error": {"code": "rate_limited", "message": "slow down"}})
@@ -307,6 +314,10 @@ def make_handler(board: Board, limits=None, tls=False, access_log=None):
                     return self._send(401, {"error": {"code": "unauthorized", "message": "missing, invalid, expired or revoked key"}})
                 self._who = f"{p.role}:{p.org}:{p.kid}"
                 if not lim.allow(("api", p.kid), *L["api"]): return self._send(429, {"error": {"code": "rate_limited", "message": "slow down"}})
+                if tower_request:
+                    return routes.serve(self, p, tok, method, path, tls)
+                if path == "/v1/me" and method == "GET" and routes.owner(p, tok):
+                    return self._send(200, {**_me(p, {}, {}, {}), "tower": True})
                 ms = re.fullmatch(r"/v1/projects/([^/]+)/jobs/([^/]+)/stream", path)
                 if ms and method == "GET": return self._sse(p, ms.group(1), ms.group(2), parse_qs(u.query))
                 for meth, rx, fn in R:
@@ -327,6 +338,9 @@ def serve(board, host="127.0.0.1", port=0, allow_public_bind=False, limits=None,
     if host not in ("127.0.0.1", "::1", "localhost") and not allow_public_bind: raise SystemExit("refusing to bind a non-loopback address without --allow-public-bind (and TLS in front)")
     class Srv(ThreadingHTTPServer):
         daemon_threads = True; request_queue_size = 256
+        def server_close(self):
+            self.RequestHandlerClass.tower_routes.close()
+            super().server_close()
     srv = Srv((host, port), make_handler(board, limits, bool(tls), access_log))
     if tls:
         import ssl; ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.minimum_version = ssl.TLSVersion.TLSv1_2; ctx.load_cert_chain(*tls)

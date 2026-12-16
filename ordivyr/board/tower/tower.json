@@ -1,0 +1,291 @@
+{
+  "floors": [
+    {
+      "id": "floor-rd",
+      "inbound": [
+        {
+          "direction": "down",
+          "id": "defect",
+          "schema": {
+            "note": "string"
+          },
+          "target": ""
+        }
+      ],
+      "name": "R&D",
+      "outbound": [
+        {
+          "direction": "up",
+          "id": "spec",
+          "schema": {
+            "title": "string"
+          },
+          "target": "floor-factory/line"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "lab",
+          "name": "Lab",
+          "purpose": "Local-only R&D experimentation room where specs are prototyped before being sent up to the factory line.",
+          "tier": "local"
+        }
+      ]
+    },
+    {
+      "id": "floor-factory",
+      "inbound": [
+        {
+          "direction": "up",
+          "id": "spec",
+          "schema": {
+            "title": "string"
+          },
+          "target": ""
+        },
+        {
+          "direction": "down",
+          "id": "market-feedback",
+          "schema": {
+            "note": "string"
+          },
+          "target": ""
+        }
+      ],
+      "name": "Factory",
+      "outbound": [
+        {
+          "direction": "up",
+          "id": "product",
+          "schema": {
+            "title": "string"
+          },
+          "target": "floor-outreach/desk"
+        },
+        {
+          "direction": "down",
+          "id": "defect",
+          "schema": {
+            "note": "string"
+          },
+          "target": "floor-rd/lab"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "line",
+          "name": "Line",
+          "purpose": "Factory production line that builds specs from R&D locally first and escalates to cloud only when local capacity is insufficient.",
+          "tier": "hybrid"
+        }
+      ]
+    },
+    {
+      "id": "floor-outreach",
+      "inbound": [
+        {
+          "direction": "up",
+          "id": "product",
+          "schema": {
+            "title": "string"
+          },
+          "target": ""
+        }
+      ],
+      "name": "Outreach",
+      "outbound": [
+        {
+          "direction": "down",
+          "id": "market-feedback",
+          "schema": {
+            "note": "string"
+          },
+          "target": "floor-factory/line"
+        },
+        {
+          "direction": "up",
+          "id": "content-brief",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": "floor-youtube/media-fleet"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "desk",
+          "name": "Desk",
+          "purpose": "Cloud outreach desk for drafting, sending and tracking outreach to prospects.",
+          "tier": "cloud"
+        }
+      ]
+    },
+    {
+      "id": "floor-youtube",
+      "inbound": [
+        {
+          "direction": "up",
+          "id": "content-brief",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": ""
+        }
+      ],
+      "name": "YouTube Pipeline",
+      "outbound": [
+        {
+          "direction": "up",
+          "id": "training-corpus",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": "floor-foundry/foundry"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "media-fleet",
+          "name": "Media Fleet",
+          "purpose": "Stub-mode media-fleet lane: turns a cleared content brief into a private, unscheduled dry-run manifest. No uploads, tokens or Google calls.",
+          "tier": "hybrid"
+        }
+      ]
+    },
+    {
+      "id": "floor-foundry",
+      "inbound": [
+        {
+          "direction": "up",
+          "id": "training-corpus",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": ""
+        },
+        {
+          "direction": "down",
+          "id": "delegation-verdict",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": ""
+        }
+      ],
+      "name": "Model Training / Foundry",
+      "outbound": [
+        {
+          "direction": "up",
+          "id": "model-candidate",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": "floor-delegate/delegates"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "foundry",
+          "name": "Foundry",
+          "purpose": "Stub-mode model foundry: records a training plan from a corpus reference. No training runs, GPU use or weights.",
+          "tier": "local"
+        }
+      ]
+    },
+    {
+      "id": "floor-delegate",
+      "inbound": [
+        {
+          "direction": "up",
+          "id": "model-candidate",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": ""
+        }
+      ],
+      "name": "Delegate Rooms",
+      "outbound": [
+        {
+          "direction": "down",
+          "id": "delegation-verdict",
+          "schema": {
+            "contract": "string",
+            "correlation_id": "string",
+            "mock": "boolean",
+            "payload": "object",
+            "produced_by": "string",
+            "task_id": "string",
+            "version": "integer"
+          },
+          "target": "floor-foundry/foundry"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "delegates",
+          "name": "Delegates",
+          "purpose": "Stub-mode delegate review: accepts or rejects model candidates; a reject goes back down to the foundry. No outbound sends.",
+          "tier": "local"
+        }
+      ]
+    },
+    {
+      "id": "floor-automation",
+      "name": "Automation",
+      "inbound": [],
+      "outbound": [],
+      "rooms": [
+        {
+          "id": "flows",
+          "name": "Flows",
+          "tier": "local",
+          "purpose": "Manage automation workflows and inspect execution history."
+        }
+      ]
+    }
+  ],
+  "name": "tower"
+}

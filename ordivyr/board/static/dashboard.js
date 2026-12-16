@@ -4,7 +4,7 @@
 const $ = (s) => document.querySelector(s);
 const v = $("#view");          // the main content area (was never bound: show() threw ReferenceError on every load)
 const S = {tok: null, me: null, tab: "overview", proj: null, projects: [], job: null, pending: null, enrolTok: null};
-const TABS = {overview: "Overview", jobs: "Jobs", agents: "Agents", schedules: "Schedules", workers: "Workers", billing: "Spending", secrets: "Secrets", team: "Team", keys: "Keys", security: "Security", audit: "Audit"};
+const TABS = {overview: "Overview", tower: "Tower", jobs: "Jobs", agents: "Agents", schedules: "Schedules", workers: "Workers", billing: "Spending", secrets: "Secrets", team: "Team", keys: "Keys", security: "Security", audit: "Audit"};
 const ADMIN_ONLY = new Set(["secrets", "team", "keys"]);
 
 async function api(method, path, body, tok) {
@@ -70,7 +70,7 @@ function paintChrome() {
   $("#who").textContent = S.me ? `${S.me.email || S.me.role} · ${S.me.role} @ ${S.me.org || "platform"}${S.me.project ? "/" + S.me.project : ""}` : "not signed in";
   $("#out").classList.toggle("hide", !S.tok);
   const tabs = $("#tabs"); tabs.replaceChildren();
-  if (S.me && S.me.role !== "enrol") for (const [k, l] of Object.entries(TABS)) { if (ADMIN_ONLY.has(k) && !isAdmin()) continue; tabs.append(el("button", {class: k === S.tab ? "on" : "", onclick: () => { S.tab = k; S.job = null; paintChrome(); show(); }}, l)); }
+  if (S.me && S.me.role !== "enrol") for (const [k, l] of Object.entries(TABS)) { if (k === "tower" && !S.me.tower) continue; if (ADMIN_ONLY.has(k) && !isAdmin()) continue; tabs.append(el("button", {class: k === S.tab ? "on" : "", onclick: () => { S.tab = k; S.job = null; paintChrome(); show(); }}, l)); }
 }
 async function establish(tok) {
   S.tok = tok; try { S.me = await api("GET", "/v1/me"); } catch (e) { S.tok = null; throw e; }
@@ -236,8 +236,17 @@ function render(nodes, at) {
   v.dataset.at = at; v.replaceChildren(...nodes);
   for (const [k, i] of fields()) if (drafts.has(k)) { if (i.type === "checkbox") i.checked = drafts.get(k); else i.value = drafts.get(k); i.dataset.dirty = "1"; }
 }
+let leaveTower;
 async function show(auto) {
   const seq = ++renderSeq;          // only the newest render may paint: a slow one for a tab the user already left is dropped
+  if (leaveTower) { leaveTower(); leaveTower = null; }
+  if (S.tab === "tower" && S.me?.tower) {
+    const root = el("div", {id: "tower"});
+    v.dataset.at = "tower";
+    v.replaceChildren(panel("Tower", root, "wide"));
+    leaveTower = mountTower(root, S.tok, say);
+    return;
+  }
   if (!S.me) { v.dataset.at = ""; v.replaceChildren(...loginView()); return; }
   if (S.me.role === "enrol") { S.tab = "security"; }
   let nodes;

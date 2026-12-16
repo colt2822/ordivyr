@@ -78,6 +78,22 @@ def main():
             tab(name); time.sleep(0.6)
             heads = js("[...document.querySelectorAll('#view h2')].map(h => h.textContent)")
             assert heads and "Houston, we have a problem" not in heads, (name, js("document.querySelector('#view').innerText.slice(0, 300)"))
+            if name == "Tower":
+                wait(lambda: js("document.querySelectorAll('#spine .rpill').length === 7 && !!document.querySelector('#reviewView h3')"), "Tower review")
+                js("document.querySelectorAll('#spine .views button')[1].click()")
+                wait(lambda: js("document.querySelector('#rvCanvas')?.width > 0"), "R&D room")
+                x, y = js("(() => {const c=document.querySelector('#rvCanvas'); c.scrollIntoView(); const r=c.getBoundingClientRect(); return [r.x+30,r.y+30]})()")
+                cmd("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=1)
+                cmd("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y, button="left", clickCount=1)
+                board_file = home / "tower/floors/floor-rd/rooms/lab/board.json"
+                wait(lambda: json.loads(board_file.read_text())["strokes"], "saved ink")
+                js("document.querySelector('#spine .rpill').click()")
+                wait(lambda: js("document.querySelector('#rvFlow')?.innerText.includes('Disabled')"), "Flow templates")
+                if env.get("ORDIVYR_TOWER_FLOW_BIN"):
+                    wait(lambda: js("document.querySelector('#rvFlow').innerText.includes('No workflows configured.')"), "Flow helper")
+                js("document.querySelectorAll('#spine .views button')[1].click()")
+                wait(lambda: js("document.querySelector('#rvCanvas').getContext('2d').getImageData(30,30,1,1).data[3] > 0"), "restored ink")
+                print("ok Tower review, room persistence, Flows")
             print("ok tab", name)
         tab("Jobs"); wait(lambda: js("!!document.querySelector('#view textarea')"), "the launch form")
         workspace = "[...document.querySelectorAll('#view input')].find(i => i.placeholder === 'my-app')"

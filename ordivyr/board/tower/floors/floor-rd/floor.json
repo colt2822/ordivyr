@@ -1,0 +1,29 @@
+{
+  "id": "floor-rd",
+  "name": "R&D",
+  "rooms": [
+    "lab"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "defect",
+        "direction": "down",
+        "target": "",
+        "schema": {
+          "note": "string"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "spec",
+        "direction": "up",
+        "target": "floor-factory/line",
+        "schema": {
+          "title": "string"
+        }
+      }
+    ]
+  }
+}

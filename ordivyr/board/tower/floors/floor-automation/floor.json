@@ -1,0 +1,11 @@
+{
+  "id": "floor-automation",
+  "name": "Automation",
+  "rooms": [
+    "flows"
+  ],
+  "elevators": {
+    "in": [],
+    "out": []
+  }
+}

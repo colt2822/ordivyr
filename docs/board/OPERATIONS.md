@@ -94,3 +94,28 @@ python scripts/security_probe.py VENV/bin WORKDIR        # adversarial API probe
 - bubblewrap is process isolation, not a hardened multi-tenant boundary.
 - No external penetration test has been done.
 - Tokens are bearer secrets stored in plain files (0600). Rotate by issuing new keys and deleting old ones (`/v1/keys`).
+
+## Tower in the personal Board
+
+Start the usual personal Board on loopback and sign in with its local owner
+key from `admin.token`. Open **Tower** next to Overview. It uses the same
+Board listener and the local main project. Other keys cannot access the
+machine's rooms. Treat the owner key like local machine access. Run AGY
+only while attending the session. It runs a local process in the room.
+
+First access seeds seven rooms under `<Board home>/tower`. To use an existing
+Tower root, set `ORDIVYR_TOWER_ROOT` to its absolute directory before starting
+Board. Back up the whole root with Board stopped before changing it. Check
+the displayed root and registry digest before choosing **Pin workspace**.
+Today shows review items. Pause blocks new staging and dispatch and revokes
+unused approvals. Approving a package unlocks local copy or export only.
+
+Flows uses the bundled Rust source. From the repository root run
+`cargo test --locked -p tower-flow` and
+`cargo build --release --locked -p tower-flow`. For an installed wheel,
+place `target/release/tower-flowd` beside the virtual environment's Python
+or set `ORDIVYR_TOWER_FLOW_BIN` to the binary's absolute path. Board starts
+the helper over standard input and output when Flows opens. Without the
+helper, rooms and review remain available. The two templates start disabled.
+Run `python -m pytest -q ordivyr/tests/test_tower*.py` after building to
+include the workflow execution and event stream test.

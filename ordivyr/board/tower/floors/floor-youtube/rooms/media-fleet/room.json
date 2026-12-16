@@ -1,0 +1,6 @@
+{
+  "id": "media-fleet",
+  "name": "Media Fleet",
+  "tier": "hybrid",
+  "purpose": "Stub-mode media-fleet lane: turns a cleared content brief into a private, unscheduled dry-run manifest. No uploads, tokens or Google calls."
+}

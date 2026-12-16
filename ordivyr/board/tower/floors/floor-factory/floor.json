@@ -1,0 +1,45 @@
+{
+  "id": "floor-factory",
+  "name": "Factory",
+  "rooms": [
+    "line"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "spec",
+        "direction": "up",
+        "target": "",
+        "schema": {
+          "title": "string"
+        }
+      },
+      {
+        "id": "market-feedback",
+        "direction": "down",
+        "target": "",
+        "schema": {
+          "note": "string"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "product",
+        "direction": "up",
+        "target": "floor-outreach/desk",
+        "schema": {
+          "title": "string"
+        }
+      },
+      {
+        "id": "defect",
+        "direction": "down",
+        "target": "floor-rd/lab",
+        "schema": {
+          "note": "string"
+        }
+      }
+    ]
+  }
+}

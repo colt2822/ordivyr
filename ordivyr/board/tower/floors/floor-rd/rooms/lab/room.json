@@ -1,0 +1,6 @@
+{
+  "id": "lab",
+  "name": "Lab",
+  "tier": "local",
+  "purpose": "Local-only R&D experimentation room where specs are prototyped before being sent up to the factory line."
+}

@@ -1,0 +1,41 @@
+{
+  "id": "floor-youtube",
+  "name": "YouTube Pipeline",
+  "rooms": [
+    "media-fleet"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "content-brief",
+        "direction": "up",
+        "target": "",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "training-corpus",
+        "direction": "up",
+        "target": "floor-foundry/foundry",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ]
+  }
+}

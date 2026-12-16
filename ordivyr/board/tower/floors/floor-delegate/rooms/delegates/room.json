@@ -1,0 +1,6 @@
+{
+  "id": "delegates",
+  "name": "Delegates",
+  "tier": "local",
+  "purpose": "Stub-mode delegate review: accepts or rejects model candidates; a reject goes back down to the foundry. No outbound sends."
+}

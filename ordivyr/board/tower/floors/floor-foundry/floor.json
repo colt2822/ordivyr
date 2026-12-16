@@ -1,0 +1,55 @@
+{
+  "id": "floor-foundry",
+  "name": "Model Training / Foundry",
+  "rooms": [
+    "foundry"
+  ],
+  "elevators": {
+    "in": [
+      {
+        "id": "training-corpus",
+        "direction": "up",
+        "target": "",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      },
+      {
+        "id": "delegation-verdict",
+        "direction": "down",
+        "target": "",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ],
+    "out": [
+      {
+        "id": "model-candidate",
+        "direction": "up",
+        "target": "floor-delegate/delegates",
+        "schema": {
+          "contract": "string",
+          "correlation_id": "string",
+          "mock": "boolean",
+          "payload": "object",
+          "produced_by": "string",
+          "task_id": "string",
+          "version": "integer"
+        }
+      }
+    ]
+  }
+}

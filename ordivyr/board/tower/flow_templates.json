@@ -1,0 +1,35 @@
+[
+  {
+    "enabled": false,
+    "setup": "Configure the factory_build HTTP profile for the approved Factory build endpoint before creating this workflow.",
+    "definition": {
+      "schema_version": 1,
+      "id": "inter-floor-handoff",
+      "name": "Inter-Floor Handoff Pipeline",
+      "floor_id": "floor-automation",
+      "triggers": [{"id": "artifact_ready", "type": "floor_event", "source_floor_id": "floor-rd", "topic": "floor.rd.artifact_ready", "version": 1}],
+      "nodes": [
+        {"id": "validate_artifact", "type": "branch", "config": {"condition": {"$expr": "trigger.payload.payload.artifact_id != \"\" and trigger.payload.payload.sha256 != \"\""}}},
+        {"id": "request_factory_build", "type": "http", "config": {"profile": "factory_build", "method": "POST", "path": "/builds", "body": {"artifact_id": {"$expr": "trigger.payload.payload.artifact_id"}, "sha256": {"$expr": "trigger.payload.payload.sha256"}}}}
+      ],
+      "edges": [{"from": "validate_artifact", "to": "request_factory_build", "on": "true"}]
+    }
+  },
+  {
+    "enabled": false,
+    "setup": "Configure the triage_local inference profile and a confined cli_agent launcher before creating this workflow. Only the exact BUILD classification dispatches the fixed agent task.",
+    "definition": {
+      "schema_version": 1,
+      "id": "webhook-agent-triage",
+      "name": "Webhook-to-Agent Triage",
+      "floor_id": "floor-automation",
+      "triggers": [{"id": "ticket_received", "type": "webhook"}],
+      "nodes": [
+        {"id": "classify", "type": "local_llm", "config": {"profile": "triage_local", "prompt": "Classify this ticket. Reply with exactly BUILD for a build failure or REVIEW for anything else. Ticket: {{ trigger.payload.summary }}"}},
+        {"id": "check_category", "type": "branch", "config": {"condition": {"$expr": "steps.classify.output.text == \"BUILD\""}}},
+        {"id": "dispatch_agent", "type": "cli_agent", "config": {"task": "Review the approved local build diagnostics and summarize the likely cause."}}
+      ],
+      "edges": [{"from": "classify", "to": "check_category"}, {"from": "check_category", "to": "dispatch_agent", "on": "true"}]
+    }
+  }
+]
