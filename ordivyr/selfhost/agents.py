@@ -88,7 +88,7 @@ class BrokerTerminal:
 def _specs(box, allow):
     return [{"type": "function", "function": {"name": d["name"], "description": d["description"], "parameters": d["schema"]}} for d in box.defs if allow is None or d["name"] in allow]
 
-def run_agent(agent, prompt, workdir, gateway, history=None, terminals=None, on_step=None, task_id=None, board=None, endpoint=None, model=None, timeout=120, max_tokens=None, clock=None, mcp=None, spend_scope=None, spend_limit_usd=None, endpoint_binding=None, check=None, gate=None):
+def run_agent(agent, prompt, workdir, gateway, history=None, terminals=None, on_step=None, task_id=None, board=None, endpoint=None, model=None, timeout=300, max_tokens=None, clock=None, mcp=None, spend_scope=None, spend_limit_usd=None, endpoint_binding=None, check=None, gate=None):
     """-> dict(text, steps, tool_calls, tokens_in, tokens_out, cost_usd, endpoint, model, stop, ...). `steps` counts MODEL TURNS (one request to the model, however many tools it
     called); tool executions are counted separately in `tool_calls`. Explicit limits: turns (agent max_steps), tool calls (max_tool_calls), wall clock (max_seconds) and spend
     (budget_usd). `endpoint`/`model` override the agent's reference for this run only (provider switch without editing the agent). A malformed or output-truncated tool call is

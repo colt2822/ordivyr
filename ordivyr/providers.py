@@ -38,6 +38,11 @@ def is_local(base_url: str) -> bool:
     return (urlparse(base_url).hostname or "") in LOOPBACK
 
 
+def request_timeout(base_url: str) -> int:
+    """Seconds to wait for one model reply. A local model writing a long answer on one GPU routinely needs more than a hosted API does."""
+    return 300 if is_local(base_url) else 90
+
+
 def check_base(base_url: str) -> str:
     u = urlparse(str(base_url or "").strip())
     if u.scheme not in ("http", "https") or not u.hostname: raise ProviderError("base URL must start with http:// or https://")
@@ -142,9 +147,10 @@ def list_models(protocol, base, key, http=None, timeout=20):
     return sorted(n for n in names if n)[:300]
 
 
-def chat(protocol, base, key, model, system, messages, http=None, timeout=90, max_tokens=2048):
+def chat(protocol, base, key, model, system, messages, http=None, timeout=None, max_tokens=2048):
     """-> (text, total_tokens, model). messages: [{'role': 'user'|'assistant', 'text': str}]"""
     base = check_base(base); h = _headers(protocol, key)
+    if timeout is None: timeout = request_timeout(base)
     if not model: raise ProviderError("pick a model for this account first")
     if protocol == "anthropic":
         j = _call(http, "POST", base + "/v1/messages", h, {"model": model, "max_tokens": max_tokens, "system": system,
@@ -163,7 +169,7 @@ def chat(protocol, base, key, model, system, messages, http=None, timeout=90, ma
     return text, int((j.get("usage") or {}).get("total_tokens") or 0), j.get("model") or model
 
 
-def chat_with_fallback(chain, system, messages, http=None, timeout=90, max_tokens=2048):
+def chat_with_fallback(chain, system, messages, http=None, timeout=None, max_tokens=2048):
     """chain = [{"protocol","base","key","model"}, ...] tried in order on LimitError/ProviderError (after the per-provider backoff). -> (text, tokens, model, index_used)."""
     last = None
     for i, c in enumerate(chain):

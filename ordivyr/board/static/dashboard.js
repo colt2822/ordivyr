@@ -252,3 +252,6 @@ function readLink() {
   if (m) { S.link = {kind: m[1], token: m[2]}; history.replaceState(null, "", location.pathname); }          // the one-time token never stays in the address bar / history
 }
 readLink(); paintChrome(); show();
+// desktop launcher: sign in from #key=..., only on this machine; the key is removed from the address bar before any request
+const auto = /^#key=([A-Za-z0-9_\-]{10,200})$/.exec(location.hash || "");
+if (auto && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) { history.replaceState(null, "", location.pathname); establish(auto[1]).catch((e) => say(e.message, "bad")); }
