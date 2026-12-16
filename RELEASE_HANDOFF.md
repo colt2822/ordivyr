@@ -4,14 +4,14 @@ Branch `claude/changes` (from `main` 141173d). **Nothing has been pushed, tagged
 Status: **release candidate, awaiting owner approval.** Not declared final.
 
 ## What this is
-The open-source Board (Apache-2.0): durable queue with fenced leases, multi-tenant Board service and dashboard, built-in agent engine, persistent memory, BYO-key spend controls, MCP/plugin ecosystem, backup/restore. Commercial pieces (billing, payments, entitlement) are stripped. The standalone Canvas was removed at your request. The commercial Cloud Room repository was not touched.
+The open-source Board (Apache-2.0): durable queue with fenced leases, multi-tenant Board service and dashboard, built-in agent engine, persistent memory, BYO-key spend controls, MCP/plugin ecosystem, backup/restore. Commercial pieces (billing, payments, entitlement) are stripped. The commercial Cloud Room repository was not touched.
 
 ## Evidence (all on the committed tree; wheel built from a clean checkout)
 | Check | Result |
 |---|---|
 | Full suite, Python 3.12, cryptography 50.0.2 | 589 passed, 34 skipped, 0 failed (run before the last fix below, on the working tree) |
 | Full suite, **Python 3.11.16**, **clean checkout of the final commit** | 591 passed, 34 skipped, 0 failed |
-| Wheel contents | 145 files; no tests, no Canvas, entry points `ordivyr` and `ordivyr-board` only; license Apache-2.0 with LICENSE and NOTICE |
+| Wheel contents | 145 files; no tests, entry points `ordivyr` and `ordivyr-board` only; license Apache-2.0 with LICENSE and NOTICE |
 | `scripts/release_drill.py` (installed wheel, stub model) on 3.12 and 3.11 | init, up, `kill -9` mid-job, restart, job completes on attempt 2; memory intact; backup, verify, restore to a new path; new job runs on the restored install |
 | `scripts/real_model_drill.py` (installed 3.11 wheel, local P40, Qwen3-Coder-30B) | tool-using job created the requested file; second job survived `kill -9` and completed on attempt 2; `/v1/spending` counts both jobs |
 | `scripts/security_probe.py` | auth, tenant isolation, traversal, role escalation, malformed/huge bodies, brute-force throttle all behaved |

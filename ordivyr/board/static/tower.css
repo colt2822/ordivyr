@@ -34,7 +34,7 @@
 #tower #rvRoute input{flex:1;background:#111;border:1px solid #2a2a2a;border-radius:0;color:#ddd;padding:3px 8px;font:inherit}
 #tower #rvRoute select,#tower #rvRoute button{background:#111;border:1px solid #2a2a2a;border-radius:0;color:#ddd;font:inherit;padding:3px 8px}
 #tower #rvWrap{flex:1;position:relative;min-height:0;background:#111}
-#tower #rvCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#tower #rvInk{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 #tower #rvNotes{position:absolute;inset:0;pointer-events:none}
 #tower .rvnote{position:absolute;pointer-events:auto;min-width:80px;max-width:260px;color:#eee;font:14px/1.35 var(--hand,system-ui);white-space:pre-wrap;outline:0;border:1px dashed transparent;padding:2px 4px}
 #tower .rvnote:focus,#tower .rvnote:hover{border-color:#444}

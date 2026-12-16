@@ -81,10 +81,11 @@ def main():
             if name == "Tower":
                 wait(lambda: js("document.querySelectorAll('#spine .rpill').length === 7 && !!document.querySelector('#reviewView h3')"), "Tower review")
                 js("document.querySelectorAll('#spine .views button')[1].click()")
-                wait(lambda: js("document.querySelector('#rvCanvas')?.width > 0"), "R&D room")
-                x, y = js("(() => {const c=document.querySelector('#rvCanvas'); c.scrollIntoView(); const r=c.getBoundingClientRect(); return [r.x+30,r.y+30]})()")
+                wait(lambda: js("document.querySelector('#rvInk')?.clientWidth > 0"), "R&D room")
+                x, y = js("(() => {const c=document.querySelector('#rvInk'); c.scrollIntoView(); const r=c.getBoundingClientRect(); return [r.x+30,r.y+30]})()")
                 cmd("Input.dispatchMouseEvent", type="mousePressed", x=x, y=y, button="left", clickCount=1)
-                cmd("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y, button="left", clickCount=1)
+                cmd("Input.dispatchMouseEvent", type="mouseMoved", x=x+20, y=y+10, buttons=1)
+                cmd("Input.dispatchMouseEvent", type="mouseReleased", x=x+20, y=y+10, button="left", clickCount=1)
                 board_file = home / "tower/floors/floor-rd/rooms/lab/board.json"
                 wait(lambda: json.loads(board_file.read_text())["strokes"], "saved ink")
                 js("document.querySelector('#spine .rpill').click()")
@@ -92,7 +93,7 @@ def main():
                 if env.get("ORDIVYR_TOWER_FLOW_BIN"):
                     wait(lambda: js("document.querySelector('#rvFlow').innerText.includes('No workflows configured.')"), "Flow helper")
                 js("document.querySelectorAll('#spine .views button')[1].click()")
-                wait(lambda: js("document.querySelector('#rvCanvas').getContext('2d').getImageData(30,30,1,1).data[3] > 0"), "restored ink")
+                wait(lambda: js("document.querySelector('#rvInk polyline')?.getTotalLength() > 20 && document.querySelector('#rvInk').clientWidth > 0"), "restored ink")
                 print("ok Tower review, room persistence, Flows")
             print("ok tab", name)
         tab("Jobs"); wait(lambda: js("!!document.querySelector('#view textarea')"), "the launch form")
@@ -101,7 +102,8 @@ def main():
         time.sleep(6)
         assert js("document.querySelector('#view textarea').value") == "write hello" and js(workspace + ".value") == "my-app", "typed input was lost on refresh"
         print("ok draft survives refresh")
-        js("document.querySelector('#view textarea').form.requestSubmit()")
+        # The refresh guard must be active before the response can arrive.
+        assert js("document.querySelector('#view textarea').form.requestSubmit(); typing()"), "refresh can replace a pending form"
         wait(lambda: (home / "ws/board/local/main/my-app/hello.txt").is_file(), "the workspace file")
         wait(lambda: js("document.querySelector('#view textarea') && document.querySelector('#view textarea').value === ''"), "the form to clear")
         print("ok job launched from the form wrote into its workspace")

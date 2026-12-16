@@ -3,9 +3,9 @@ function mountTower(root, token, notify) {
   const $ = selector => root.querySelector(selector);
   const lifetime = new AbortController();
   const auth = { Authorization: 'Bearer ' + token, 'X-Board-Tower': '1' };
-  let observer;
+  const svgNS = 'http://www.w3.org/2000/svg';
   function h(tag, attrs = {}, ...kids) {
-    const node = document.createElement(tag);
+    const node = tag === 'svg' ? document.createElementNS(svgNS, tag) : document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) {
       if (value == null || value === false) continue;
       if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
@@ -239,7 +239,7 @@ function mountTower(root, token, notify) {
         h('button', { id: 'agyRun', text: 'Run AGY' }),
         h('button', { id: 'rvClose', title: 'Close room', text: '✕' })),
       h('div', { id: 'rvRoute', hidden: true }, h('select', { id: 'rvChute' }), h('input', { id: 'rvPayload', spellcheck: 'false' }), h('button', { id: 'rvSend', text: 'Send' })),
-      h('div', { id: 'rvWrap' }, h('canvas', { id: 'rvCanvas' }), h('div', { id: 'rvNotes' })),
+      h('div', { id: 'rvWrap' }, h('svg', { id: 'rvInk', 'aria-label': 'Room drawing' }), h('div', { id: 'rvNotes' })),
       h('div', { id: 'rvFlow', hidden: true }),
       h('pre', { id: 'rvOut', hidden: true }));
     $('#stage').append(rv);
@@ -256,21 +256,43 @@ function mountTower(root, token, notify) {
     $('#rvChute').onchange = fillPayload;
     $('#rvSend').onclick = sendChute;
     $('#agyRun').onclick = runAgy; $('#agyIn').addEventListener('keydown', e => { if (e.key === 'Enter') runAgy(); });
-    const cv = $('#rvCanvas');
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); T.drawing = { c: '#e8e8e8', w: 2.5, pts: [pt(e)] }; T.board.strokes.push(T.drawing); paint(); });
-    cv.addEventListener('pointermove', e => { if (T.drawing) { T.drawing.pts.push(pt(e)); paint(); } });
+    const cv = $('#rvInk');
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); T.drawing = { c: '#e8e8e8', w: 2.5, pts: [pt(e)] }; T.board.strokes.push(T.drawing); drawStroke(T.drawing); });
+    cv.addEventListener('pointermove', e => { if (T.drawing) { const point = pt(e); T.drawing.pts.push(point); appendPoint(cv.lastElementChild, point); } });
     const up = () => { if (T.drawing) { T.drawing = null; queueSave(); } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('dblclick', e => { const p = pt(e); T.board.notes.push({ x: p[0], y: p[1], text: '' }); renderNotes(true); queueSave(); });
-    observer = new ResizeObserver(() => { sizeCanvas(); paint(); }); observer.observe($('#rvWrap'));
     document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && T.board && !$('#roomView').hidden && document.activeElement.tagName !== 'INPUT' && !document.activeElement.classList.contains('rvnote')) { T.board.strokes.pop(); paint(); queueSave(); e.preventDefault(); } }, {signal: lifetime.signal});
   }
-  const pt = e => { const r = $('#rvCanvas').getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
-  function sizeCanvas() { const cv = $('#rvCanvas'), w = $('#rvWrap'), d = devicePixelRatio || 1; cv.width = w.clientWidth * d; cv.height = w.clientHeight * d; cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0); }
+  const pt = e => { const r = $('#rvInk').getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+  function appendPoint(line, [x, y]) {
+    const point = line.ownerSVGElement.createSVGPoint();
+    point.x = x;
+    point.y = y;
+    line.points.appendItem(point);
+  }
+  function drawStroke(stroke) {
+    if (!Array.isArray(stroke?.pts) || !stroke.pts.length) return;
+    const line = document.createElementNS(svgNS, 'polyline');
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', /^#[0-9a-f]{3,8}$/i.test(stroke.c) ? stroke.c : '#e8e8e8');
+    line.setAttribute('stroke-width', Number(stroke.w) || 2.5);
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    line.setAttribute('pointer-events', 'none');
+    $('#rvInk').append(line);
+    for (const point of stroke.pts) {
+      if (Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])) appendPoint(line, point);
+    }
+    // A tap needs a segment for the round cap to render.
+    if (line.points.length === 1) {
+      const first = line.points.getItem(0);
+      appendPoint(line, [first.x + 0.1, first.y]);
+    }
+  }
   function paint() {
-    const cv = $('#rvCanvas'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); if (!T.board) return;
-    g.lineCap = g.lineJoin = 'round';
-    for (const s of T.board.strokes) { if (!s.pts || !s.pts.length) continue; g.strokeStyle = s.c || '#e8e8e8'; g.lineWidth = s.w || 2.5; g.beginPath(); g.moveTo(s.pts[0][0], s.pts[0][1]); for (const p of s.pts) g.lineTo(p[0], p[1]); if (s.pts.length === 1) g.lineTo(s.pts[0][0] + .1, s.pts[0][1]); g.stroke(); }
+    $('#rvInk').replaceChildren();
+    T.board?.strokes.forEach(drawStroke);
   }
   function renderNotes(focusLast) {
     const box = $('#rvNotes'); box.replaceChildren();
@@ -321,7 +343,6 @@ function mountTower(root, token, notify) {
       history.replaceState(null, '', flowHash);
       startFlow();
     } else {
-      sizeCanvas();
       paint();
       renderNotes();
     }
@@ -697,7 +718,6 @@ function mountTower(root, token, notify) {
   return () => {
     flush();
     roomRequest?.abort();
-    observer?.disconnect();
     stopFlow();
     lifetime.abort();
   };

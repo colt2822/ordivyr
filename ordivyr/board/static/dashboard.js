@@ -55,7 +55,12 @@ function fail(e) { say(e.message || String(e), "bad"); }
 function btn(label, fn, cls = "") { return el("button", {class: "btn small " + cls, onclick: async (ev) => { ev.stopPropagation(); try { await fn(); await show(); } catch (e) { fail(e); } }}, label); }
 function form(fields, submit, onsubmit) {
   const refs = {};
-  const f = el("form", {class: "f", onsubmit: async (ev) => { ev.preventDefault(); const v = {}; for (const [n, i] of Object.entries(refs)) v[n] = i.type === "checkbox" ? i.checked : i.value; try { await onsubmit(v); ev.target.reset(); for (const i of Object.values(refs)) delete i.dataset.dirty; await show(); } catch (e) { fail(e); } }},
+  const f = el("form", {class: "f", onsubmit: async (ev) => { ev.preventDefault();
+    if (f.dataset.submitting) return;
+    f.dataset.submitting = "1";
+    const v = {}; for (const [n, i] of Object.entries(refs)) v[n] = i.type === "checkbox" ? i.checked : i.value; try { await onsubmit(v); ev.target.reset(); for (const i of Object.values(refs)) delete i.dataset.dirty; await show(); } catch (e) { fail(e); }
+    finally { delete f.dataset.submitting; }
+  }},
     fields.map((x) => { const i = x.options ? el("select", {}, x.options.map((o) => el("option", {value: o}, o))) : x.area ? el("textarea", {placeholder: x.ph || ""}) : el("input", {type: x.type || "text", placeholder: x.ph || "", autocomplete: x.type === "password" ? "current-password" : "off", checked: x.checked}); if (x.value !== undefined) i.value = x.value; refs[x.name] = i; return el("label", {class: "fl"}, x.label, i); }),
     el("div", {class: "row"}, el("button", {class: "btn"}, submit)));
   return f;
@@ -225,7 +230,8 @@ async function auditView() {
 }
 const VIEWS = {overview, jobs: jobsView, agents: agentsView, schedules: schedulesView, workers: workersView, billing: billingView, secrets: secretsView, team: teamView, keys: keysView, security: securityView, audit: auditView};
 // A re-render builds new form fields. Keep what the user has typed (marked dirty by the listeners below) for the same tab, project, job and panel.
-const typing = () => document.activeElement.matches("input,textarea,select");
+// An automatic refresh during a submit would copy the draft into a new form before reset.
+const typing = () => document.activeElement.matches("input,textarea,select") || !!v.querySelector("form[data-submitting]");
 function fields() {
   return [...v.querySelectorAll("section.panel")].flatMap((p) => [...p.querySelectorAll("input,textarea,select")].map((i, n) => [`${v.dataset.at}|${p.querySelector("h2").textContent}|${n}`, i]));
 }
